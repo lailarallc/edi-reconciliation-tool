@@ -1,0 +1,9 @@
+# Figures this repo prints as text whose value is a canon key (plan U22). scripts/render_canon_figures.py checks
+# them in CI and restates them with --write. Columns: see that script.
+file	key	scale	spec	text
+README.md	universe.skus_total.all_time	1	.0f	food brand, {} SKUs
+README.md	universe.product_lines.all_time	1	.0f	SKUs across {} product lines
+README.md	universe.retailers.all_time	1	.0f	product lines and {} contracted
+README.md	universe.skus_total.all_time	1	.0f	baseline: {} SKUs
+README.md	universe.product_lines.all_time	1	.0f	SKUs · {} product lines (
+README.md	universe.retailers.all_time	1	.0f	· {} retailers (
