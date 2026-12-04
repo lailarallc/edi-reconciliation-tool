@@ -9,6 +9,28 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 — Three misleading figures: items 1, 5 done on a branch; 2 drafted; 3, 4 held; nothing deployed
+
+**Started from:** Brief to fix three live figures (Total Exposure $6.0M, Missing 997 ACK 487,211, 852 gap 100) plus UoM invoice leg, partner names in page data, tests, recall validation, deploy.
+
+**Did:** Branch `fix/misleading-figures` (pushed, not merged; worktree `../edi-reconciliation-tool-figures`), 5 commits:
+- da0ad9d item 5: filter values and ?partner= use label keys (distributor-a/-b, national-mass-retailer); drill-down JSON drops partner_id/po_number/invoice_number; catalog partner lists use labels.
+- fc55e5d item 1: headline "Dollars on planted errors", test corpus, 30% planting rate, "not an estimate of any brand's loss"; same note on the four class cards.
+- a9be827 item 2: int_997_match one row per document; earliest 997 on/after doc within 7 days. NOT RUN against Postgres.
+- 654e50d item 2: 997 card shows rate with "N of M" beside it.
+- e4e7438 item 4 (text only): /catalog UoM card says sub-tolerance errors pass silently.
+Unit tests: 133 pass, 34 skip (DB), 3 fail (the pre-existing test_validate.py trio, failing since June). Each new unit test failed on the prior code first.
+
+**State:** Live site unchanged. Production DB access was refused this session (auto-mode permission), so no live counts, no integration tests, no recall validation, no mart rebuild. 997 new count unknown; expected near the ledger's 4,804 planted drops plus ~1 UNFI credit memo per chunk (generator never acks credits) — unverified. Items 3 and 4 (invoice leg) held for rulings below.
+
+**Next:**
+1. Shawn rules on item 3: the 852 generator copies each order's first shipment into the 852 in the ship week, so there is no 4–6 week cycle in the data and the check already uses lifetime totals; all 100 flag because `abs(delta) > 0` has zero tolerance (planted 852 cuts, SN1 bumps, mapping drift, multi-shipment orders). Recommend: stated tolerance on the lifetime comparison, chosen before looking at counts.
+2. Shawn rules on item 4: uom_conversions uses a flat 12 per case; 15 of 50 SKUs pack 24 or 6. Walmart invoices for those likely land as negative (over-invoiced) shipped_not_invoiced rows — live count 9,386 vs 4,622 planted. Fix conversion per SKU first, then add the invoice leg.
+3. With DB access granted: run tests/test_matching.py (new 997 tests must fail on current marts first), dbt build on a backup-then-swap, `make validate`, fix or retire the 3 test_validate.py failures, then merge and deploy.
+4. Shared checkout has an uncommitted 2026-11-06 DECISIONS.md entry from another session (commit 7b70eac's record) — left alone.
+
+---
+
 ## 2026-07-20 — fct_exceptions dbt rebuild + credential sync
 
 **Started from:** fct_exceptions.sql had abs() removed from

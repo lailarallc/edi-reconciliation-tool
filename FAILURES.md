@@ -154,3 +154,17 @@ quarto" or "scope, scrollytelling, decoration"]
 **Status:** Resolved (mitigated; upstream generator fix tracked in docs/finding-820-rmr-grain.md)
 
 **Tags:** 820, RMR, grain, lifecycle, debugging, hypothesis, corpus-generator, int_four_way_match
+
+---
+
+### 2026-12-04 — Could not reach production Postgres to measure or test the figure fixes
+
+**Attempted:** Open `flyctl proxy` to cinderhaven-db and run read-only queries with the machine POSTGRES_PASSWORD to count int_997_match rows, 852 deltas and UoM rows.
+
+**Why it didn't work:** The session's auto-mode permission classifier refused the tunnel (unauthorized access to production). No local Postgres exists and Docker is broken, and the corpus generator reads canonical orders from that same DB, so there was no offline route to the numbers.
+
+**What we tried instead:** Read the live pages as text with curl for the old figures; reasoned from generator and model code; shipped only changes provable with mocked-DB unit tests; wrote the 997 integration tests unrun.
+
+**Status:** Open — needs Shawn to allow the DB step or run it.
+
+**Tags:** production, fly proxy, permissions, auto-mode, integration tests, recall validation, 997, 852
