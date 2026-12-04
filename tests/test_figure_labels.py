@@ -126,3 +126,10 @@ def test_uom_card_no_longer_claims_the_invoice_leg_is_untested(client, monkeypat
     card = text[text.index("UoM Mismatch"):][:200]
     assert "not detectable at invoice level" not in card
     assert "smaller errors pass silently" in card
+
+
+def test_methodology_states_the_852_window_and_5_percent_threshold(client):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
+    card = text[text.index("852 Sell-Through Gap 852_discrepancy"):][:1200]
+    assert "whole corpus" in card and "longer than the four-to-six-week ordering cycle" in card
+    assert "exceeds 5% of its lifetime purchases" in card

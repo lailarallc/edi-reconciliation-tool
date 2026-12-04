@@ -160,14 +160,17 @@ _PATTERNS = [
         "key":            "852_discrepancy",
         "label":          "852 Sell-Through Gap",
         "tier":           "revenue",
-        "documents":      "852 Product Activity ↔ 856 shipped (period)",
+        "documents":      "852 Product Activity ↔ 856 shipped (lifetime, per item)",
         "impact_formula": "abs(sell_through_qty − shipped_qty) × avg(unit_price)",
         "dispute_window": "None — velocity signal",
         "dispute_days":   None,
         "short":          (
-            "Distributor sell-through (852) does not reconcile with quantities shipped "
-            "in the same period. Either a forecasting problem (stockout) or a reporting "
-            "problem (stale 852 data)."
+            "Distributor sell-through (852) does not reconcile with what the brand "
+            "shipped to that distributor. Window: the whole corpus (Jan 2023 – Feb 2026), "
+            "far longer than the four-to-six-week ordering cycle, so a bulk order and the "
+            "sell-through that follows it fall in the same window. Threshold: an item is "
+            "flagged only when the gap exceeds 5% of its lifetime purchases; 5% or less "
+            "passes. Both were set on 2026-12-04 before any count under them was seen."
         ),
         "why":            (
             "For brands selling through distributors, the 852 is the only visibility into "
@@ -180,9 +183,10 @@ _PATTERNS = [
             (_DIST_B_CAP,  "852 aggregates multi-DC inventory; per-DC ASNs can create apparent gaps"),
         ],
         "example": (
-            f"{display_label('UNFI')} 852 (week of 2024-02-05): 96 cases SKU-GRANOLA-6PK sold\n"
-            "856 ASNs in same period: 120 cases shipped\n"
-            "→ 852_discrepancy: 24-case gap (destock or return risk)"
+            f"{display_label('UNFI')}, SKU-GRANOLA-6PK, Jan 2023 – Feb 2026\n"
+            "856 ASNs shipped: 2,400 cases; 852 sell-through: 2,250 cases\n"
+            "→ gap 150 cases = 6.25% of purchases > 5% → 852_discrepancy\n"
+            "   (at 2,330 sold the gap is 2.9% → not flagged)"
         ),
     },
     {

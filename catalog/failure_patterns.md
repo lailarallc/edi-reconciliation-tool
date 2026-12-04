@@ -183,13 +183,13 @@ Short-ships create OTIF exposure and may trigger vendor compliance chargebacks. 
 ## 6. 852 Sell-Through Gap
 
 **Exception class:** `852_discrepancy`
-**Documents involved:** 852 Product Activity ↔ 856 shipped quantities (period reconciliation)
+**Documents involved:** 852 Product Activity ↔ 856 shipped quantities (lifetime, per distributor and item)
 **Dollar impact:** `abs(sell_through_qty − shipped_qty) × avg(unit_price from 810)`
 **Dispute window:** None — velocity signal, not a dispute
 
 ### What it is
 
-The 852 Product Activity Data report (distributor sell-through) shows units sold to end consumers that do not reconcile with the quantities the supplier shipped to the distributor in the same period. Either the distributor is reporting lower sell-through than actual (destock risk) or the supplier shipped less than what was sold (stockout risk).
+The 852 Product Activity Data report (distributor sell-through) shows units sold to end consumers that do not reconcile with the quantities the supplier shipped to the distributor over the same window. Either the distributor is reporting lower sell-through than actual (destock risk) or the supplier shipped less than what was sold (stockout risk).
 
 ### Why it matters
 
@@ -197,7 +197,9 @@ For brands selling through UNFI or KeHE, the 852 is the only visibility into wha
 
 ### How it surfaces in X12
 
-The 852 carries sell-through data in WT (warehouse transfer) and QA (quantity available) segments. `int_852_match` joins the period-level 852 totals by `(partner_id, sku, period)` to the sum of shipped quantities from 856 ASNs in the same window. Gaps beyond tolerance set `has_discrepancy = true`.
+The 852 carries sell-through in ZA segments. `int_852_match` sums 852 sell-through per `(partner_id, sku)` over the whole corpus and compares it with the sum of 856 ASN quantities shipped to that distributor (its purchases).
+
+Window and threshold (stated 2026-12-04, before any count under them was seen): sell-through is compared with purchases over the whole corpus (Jan 2023 – Feb 2026), far longer than the distributors' four-to-six-week ordering cycle, so a bulk order and the weeks of sell-through that follow it land in the same window. An item is flagged only when the lifetime gap exceeds **5% of its lifetime purchases** (`abs(sell_through − shipped) > 0.05 × shipped`). Gaps of 5% or less pass. The threshold is dbt variable `tolerance_852_pct`; it was not tuned to the planted errors.
 
 ### Partner patterns in the synthetic corpus
 
@@ -209,9 +211,10 @@ The 852 carries sell-through data in WT (warehouse transfer) and QA (quantity av
 ### Example
 
 ```
-UNFI 852 (week of 2024-02-05): 96 cases SKU-GRANOLA-6PK sold
-856 ASNs in the same period: 120 cases shipped
-→ 852_discrepancy: 24-case gap — distributor sold less than shipped (inventory building or return risk)
+Distributor A, SKU-GRANOLA-6PK, Jan 2023 – Feb 2026
+856 ASNs shipped: 2,400 cases   852 sell-through: 2,250 cases
+Gap 150 cases = 6.25% of purchases > 5% → 852_discrepancy
+(at 2,330 cases sold the gap is 70 = 2.9% → not flagged)
 ```
 
 ---
