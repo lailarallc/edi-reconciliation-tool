@@ -204,3 +204,20 @@ This preserves the history of why something is the way it is.
 - **Why:** The `paid` case count is reverse-engineered from `total_paid_dollars / avg_unit_price`. SKU price variation means the case-equivalent can round to equal invoiced even when the dollar shortfall is real. Displaying cases for this gap is misleading.
 - **Scope:** PO lifecycle visual, any future display of the invoiced→paid gap
 - **Do not:** Revert to case-count delta for the short-pay callout pill
+
+---
+
+### 2026-12-04 — Exposure dollars are labeled as planted-error dollars with the planting rate
+- **Why:** "Total Exposure $6.0M" (11.4% of corpus revenue) is that size only because the generator planted errors at 30%. Read bare, it looks like a brand's loss estimate.
+- **Scope:** Dashboard headline and the four exposure class cards (branch fix/misleading-figures, fc55e5d). `PLANTING_RATE` in dashboard/routes/exceptions.py is pinned by test to the generator's `--injection-rate` default.
+- **Do not:** Show a planted-error dollar total without "test corpus" and the planting rate beside it, or call it exposure, risk or loss.
+
+### 2026-12-04 — Partner filters carry label keys, not partner codes (supersedes the 2026-11-06 "filter values keep the IDs")
+- **Why:** Option values, ?partner= and drill-down JSON are page data on pages with Cinderhaven dollar figures; they carried UNFI/KEHE/WALMARTUS.
+- **Scope:** dashboard/labels.py `partner_key`/`partner_from_key`; every route taking `partner`; catalog and lifecycle drill-down JSON (da0ad9d, branch).
+- **Do not:** Accept a raw partner code as a filter value, or return partner_id/po_number/invoice_number in JSON beside dollar figures.
+
+### 2026-12-04 — A 997 acknowledges a document only if dated on or after it, within 7 days
+- **Why:** ISA control numbers restart every generator chunk; joining on the number alone fanned each document out to one row per chunk (487,211 rows) and let older 997s acknowledge newer documents.
+- **Scope:** transforms/models/marts/int_997_match.sql, var `ack_lookahead_days` (a9be827, branch, not yet run on Postgres).
+- **Do not:** Join 997s to outbound documents on control number alone.
