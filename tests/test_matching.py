@@ -228,6 +228,31 @@ class TestMatch997:
         total = _scalar("select count(*) from edi_marts.int_997_match")
         assert total > 0, "int_997_match should have rows (outbound docs)"
 
+    def test_one_row_per_outbound_document(self):
+        """ISA numbers recur across generator chunks; a 997 join must not fan
+        a document out to one row per chunk (487,211 rows before 2026-12-04)."""
+        dupes = _scalar("""
+            select count(*) from (
+                select partner_id, document_type, isa_control_number, doc_date
+                from edi_marts.int_997_match
+                group by 1, 2, 3, 4
+                having count(*) > 1
+            ) d
+        """)
+        assert dupes == 0, f"{dupes} outbound documents appear more than once"
+
+    def test_an_ack_dated_before_the_document_never_acknowledges_it(self):
+        early = _scalar("""
+            select count(*) from edi_marts.int_997_match
+            where ack_date < doc_date
+        """)
+        assert early == 0, f"{early} documents matched to a 997 dated before them"
+
+    def test_missing_997_rows_in_mart_equal_unacked_documents(self):
+        mart = _scalar("select count(*) from edi_marts.fct_exceptions where exception_class = 'missing_997_ack'")
+        docs = _scalar("select count(*) from edi_marts.int_997_match where ack_missing_or_late")
+        assert mart == docs
+
     def test_ack_status_values_are_valid(self):
         valid = {'accepted', 'accepted_with_errors', 'rejected', 'no_ack'}
         rows = _query("select distinct ack_status from edi_marts.int_997_match")
