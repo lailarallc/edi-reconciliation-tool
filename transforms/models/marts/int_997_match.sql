@@ -14,8 +14,17 @@
 -- Real-world deployments must extract and store gs_control_number from staging
 -- tables and join on that instead (ISA and GS controls diverge in batch EDI).
 --
--- Grain: one row per outbound document (856 or 810 unique by isa_control_number).
--- A single ISA may carry multiple line items; we de-duplicate to the document level.
+-- Grain: one row per outbound document: (partner_id, document_type,
+-- isa_control_number, doc_date). A document's lines are de-duplicated to it.
+--
+-- ISA control numbers are NOT unique in this corpus: the generator restarts its
+-- ISA counter for every chunk of orders (~20 days of orders per chunk), so the
+-- same number recurs across the corpus. Joining every 997 that carries the
+-- number fanned each document out to one row per chunk (487,211 rows on the
+-- 2026-07-13 corpus) and let an earlier chunk's 997 "acknowledge" a later
+-- document. Each document now takes only the earliest 997 dated on or after
+-- it, within ack_lookahead_days (default 7: past the 48-hour SLA, short of the
+-- next chunk). A 997 outside that window is treated as no ACK for this document.
 
 with
 
@@ -89,7 +98,14 @@ select
     end                                         as ack_status
 
 from outbound_docs d
-left join acks a
-    on  d.partner_id                  = a.partner_id
-    and d.isa_control_number::integer = a.acknowledged_gs_control
-    and d.expected_functional_id      = a.acknowledged_functional_id
+left join lateral (
+    select ack.acknowledged_gs_control, ack.ack_date, ack.acceptance_code
+    from acks ack
+    where ack.partner_id                 = d.partner_id
+      and ack.acknowledged_gs_control    = d.isa_control_number::integer
+      and ack.acknowledged_functional_id = d.expected_functional_id
+      and ack.ack_date >= d.doc_date
+      and ack.ack_date <= d.doc_date + {{ var('ack_lookahead_days', 7) }}
+    order by ack.ack_date
+    limit 1
+) a on true
