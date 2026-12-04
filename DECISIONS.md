@@ -221,3 +221,14 @@ This preserves the history of why something is the way it is.
 - **Why:** ISA control numbers restart every generator chunk; joining on the number alone fanned each document out to one row per chunk (487,211 rows) and let older 997s acknowledge newer documents.
 - **Scope:** transforms/models/marts/int_997_match.sql, var `ack_lookahead_days` (a9be827, branch, not yet run on Postgres).
 - **Do not:** Join 997s to outbound documents on control number alone.
+
+### 2026-12-04 — Unit conversion uses each SKU's case pack (Shawn's ruling 1)
+- **Why:** A flat 12 per case misread the 15 SKUs that pack 24 or 6, producing false shipped-not-invoiced rows; a new UoM invoice leg on top would only relabel them.
+- **Scope:** transforms/seeds/sku_case_packs.csv (from corpus/generator/x12_utils.CASE_PACK; tests/test_case_packs.py keeps them equal), int_four_way_match. The 810 leg mirrors the 856 leg with the unchanged one-case tolerance.
+- **Do not:** Reintroduce a per-partner or flat EA/CA factor.
+
+### 2026-12-04 — 852 gap: lifetime window, flag only gaps over 5% of lifetime purchases (Shawn's ruling 2)
+- **Why:** Scales with volume; a one-case tolerance would flag nearly every high-volume item. Stated on /catalog before any count under it was seen.
+- **Scope:** int_852_match `tolerance_852_pct` (0.05), catalog card, catalog/failure_patterns.md.
+- **Do not:** Change the 5% after seeing counts or recall; any change is a new ruling, recorded before the run.
+

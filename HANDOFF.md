@@ -9,6 +9,19 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (later) — Shawn's rulings 1–4 applied on the branch; DB steps wait for approval
+
+**Did:** On `fix/misleading-figures` (pushed): d4d4ba9 test_validate fixtures (3 failures since June were stale fixtures: 8520c21 made isa_to_po a set, tests passed strings); 6401ead per-SKU case packs (seed sku_case_packs.csv replaces uom_conversions.csv) + UoM 810 leg; 1a49e74 methodology states the 852 window and 5% threshold (committed before the model); 9c89708 int_852_match 5% rule; fb45671 subtitle, lifecycle dollars, 852 card relabeled. Unit suite 143 pass, 36 skip, 0 fail.
+
+**State:** No model change has run on Postgres. Live site unchanged. Validator weakness found (below) — not changed, needs a ruling.
+
+**Next:**
+1. Ruling needed before the fresh recall run: corpus/validate.py counts a planted 852 or 997 entry as found if ANY row of that class exists for ANY partner (partner-level fallback ignores partner), and isa_to_po keys on ISA alone although ISA numbers recur per generator chunk and per partner. So 852/997 recall cannot fail and other classes can be credited to another chunk's PO. Recommend: tighten (partner + ISA key, per-document 997 match, per-item 852 match) before quoting recall.
+2. When Shawn approves DB access: limited login from env var, back up edi_marts and verify restore, build into a separate schema, run integration tests + `make validate` there, report all old/new numbers and per-class recall. No swap or deploy until Shawn says so.
+3. Visual check of the relabeled pages at 1440px and 375px before any deploy.
+
+---
+
 ## 2026-12-04 — Three misleading figures: items 1, 5 done on a branch; 2 drafted; 3, 4 held; nothing deployed
 
 **Started from:** Brief to fix three live figures (Total Exposure $6.0M, Missing 997 ACK 487,211, 852 gap 100) plus UoM invoice leg, partner names in page data, tests, recall validation, deploy.
