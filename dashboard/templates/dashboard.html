@@ -63,10 +63,11 @@
   <div class="hero-grid">
     {# Row 1, Col 1: Total Exposure (headline card) #}
     <div class="exception-card exception-card--hero">
-      <div class="exception-card__class">Total Exposure</div>
+      <div class="exception-card__class">Dollars on planted errors</div>
       <div class="exception-card__amount">{{ total_exposure_fmt }}</div>
       <div class="exception-card__count">
-        all dollar-denominated exception classes{% if active_label %}<br>
+        Test corpus: errors planted at a {{ planting_rate_pct }} rate. Not an estimate of any brand's loss; the total moves with the planting rate.
+        Sums the four order, invoice and payment classes; excludes the 852 gap and UoM.{% if active_label %}<br>
         <span style="font-size:11px;color:var(--text-secondary);">{{ active_label }}</span>{% endif %}
       </div>
     </div>
@@ -81,7 +82,9 @@
       <div class="exception-card__count">
         {% if card.ops_only %}unacknowledged transmissions
         {% elif card.exception_class == 'uom_mismatch' and card.exception_count == 0 %}not detectable at invoice level — <a href="/catalog#uom_mismatch" style="color:var(--navy);">see methodology</a>
-        {% elif card.exception_class == '852_discrepancy' %}<span title="Lifetime sell-through gap (shipped vs. reported sell-through) — a timing signal, not included in Total Exposure.">{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}</span> <span class="no-dispute-tag" style="display:inline-block;font-size:10px;">Timing signal</span>{% if date_start or date_end %} <span class="no-dispute-tag" style="display:inline-block;font-size:10px;" title="852 rows are lifetime (partner, SKU) aggregates with no per-period dates — this card always shows the full corpus.">Full corpus &mdash; not date-filterable</span>{% endif %}
+        {% elif card.exception_class == '852_discrepancy' %}<span title="Lifetime sell-through gap (shipped vs. reported sell-through) — a timing signal, not included in the planted-error total.">{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}</span> <span class="no-dispute-tag" style="display:inline-block;font-size:10px;">Timing signal</span>{% if date_start or date_end %} <span class="no-dispute-tag" style="display:inline-block;font-size:10px;" title="852 rows are lifetime (partner, SKU) aggregates with no per-period dates — this card always shows the full corpus.">Full corpus &mdash; not date-filterable</span>{% endif %}
+        {% elif card.exposure %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}<br>
+        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>
         {% else %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}
         {% endif %}
       </div>

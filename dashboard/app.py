@@ -28,6 +28,7 @@ from dashboard.routes.exceptions import (
     get_997_status,
     get_corpus_date_range,
     get_date_range_bounds,
+    PLANTING_RATE,
     _CLASS_LABELS,
     _fmt_dollar,
 )
@@ -120,6 +121,7 @@ async def dashboard(
         "summary":          summary,
         "total_exposure":   total_exposure,
         "total_exposure_fmt": _fmt_dollar(total_exposure),
+        "planting_rate_pct": f"{PLANTING_RATE:.0%}",
         "exceptions":       exceptions,
         "partners":         partners,
         "selected_partner": partner,
