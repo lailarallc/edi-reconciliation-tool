@@ -9,6 +9,12 @@ _RETAILER = display_label("WALMARTUS", capitalize=False)
 _DIST_B = display_label("KEHE", capitalize=False)
 _RETAILER_INVOICE = display_id("WMT-INV-055", "WALMARTUS")
 
+# Each card's drill-down lists Cinderhaven dollar figures, so the partner
+# pattern lists name partners by label too (capitalized for the list head).
+_RETAILER_CAP = display_label("WALMARTUS")
+_DIST_A_CAP = display_label("UNFI")
+_DIST_B_CAP = display_label("KEHE")
+
 _PATTERNS = [
     {
         "key":            "ordered_not_asnd",
@@ -29,9 +35,9 @@ _PATTERNS = [
             "without an ASN, converting a potential revenue event into a chargeback."
         ),
         "partners": [
-            ("Walmart",  "ASN required before 10am on ship date; any miss is an immediate OTIF trigger"),
-            ("UNFI",     "ASN optional on promo lines but breaks inventory visibility when absent"),
-            ("KeHE",     "Multi-stop 856 with O-level HL loops; key resolution falls back to BOL"),
+            (_RETAILER_CAP,  "ASN required before 10am on ship date; any miss is an immediate OTIF trigger"),
+            (_DIST_A_CAP,     "ASN optional on promo lines but breaks inventory visibility when absent"),
+            (_DIST_B_CAP,     "Multi-stop 856 with O-level HL loops; key resolution falls back to BOL"),
         ],
         "example": (
             f"PO 850-2024-001 ({_RETAILER}) — 24 cases SKU-GRANOLA-6PK @ $47.50 = $1,140\n"
@@ -56,8 +62,8 @@ _PATTERNS = [
             "the gap, turning an accounting error into a permanent write-off."
         ),
         "partners": [
-            ("KeHE",  "REF*IA (internal account) on 810; missing it orphans the invoice from the PO"),
-            ("UNFI",  "Credit + rebill on 3rd order creates a temporary shipped_not_invoiced gap"),
+            (_DIST_B_CAP,  "REF*IA (internal account) on 810; missing it orphans the invoice from the PO"),
+            (_DIST_A_CAP,  "Credit + rebill on 3rd order creates a temporary shipped_not_invoiced gap"),
         ],
         "example": (
             f"PO 856-2024-012 ({_DIST_B}) — 24 cases shipped\n"
@@ -83,8 +89,8 @@ _PATTERNS = [
             "deductions not disputed within the window become permanent write-offs."
         ),
         "partners": [
-            ("UNFI",     "Every 3rd 820 omits REF*PO — invoice number is the only match key"),
-            ("Walmart",  "High deduction volume; reason codes in REF segments must be decoded before disputing"),
+            (_DIST_A_CAP,     "Every 3rd 820 omits REF*PO — invoice number is the only match key"),
+            (_RETAILER_CAP,  "High deduction volume; reason codes in REF segments must be decoded before disputing"),
         ],
         "example": (
             f"810 invoice {_RETAILER_INVOICE}: $1,140.00 for 24 cases\n"
@@ -112,8 +118,8 @@ _PATTERNS = [
             "unit normalization."
         ),
         "partners": [
-            ("Walmart",  "850 PO1 in CA (cases); 856 IT1 in EA (eaches) — Walmart eaches quirk"),
-            ("UNFI",     "SLN promo segment uses different UoM than the line item PO1"),
+            (_RETAILER_CAP,  "850 PO1 in CA (cases); 810 IT1 in EA (eaches) — eaches invoicing quirk"),
+            (_DIST_A_CAP,     "SLN promo segment uses different UoM than the line item PO1"),
         ],
         "example": (
             "850 PO: 24 CA (cases) SKU-GRANOLA-6PK (case_pack = 6)\n"
@@ -160,14 +166,14 @@ _PATTERNS = [
             "problem (stale 852 data)."
         ),
         "why":            (
-            "For brands selling through UNFI or KeHE, the 852 is the only visibility into "
+            "For brands selling through distributors, the 852 is the only visibility into "
             "what is actually moving off distributor shelves. A systematic sell-through gap "
             "signals inventory building, stockouts, or corrupted reporting — none visible "
             "without this reconciliation."
         ),
         "partners": [
-            ("UNFI",  "852 sent weekly; ASNs are event-driven — week-boundary effects"),
-            ("KeHE",  "852 aggregates multi-DC inventory; per-DC ASNs can create apparent gaps"),
+            (_DIST_A_CAP,  "852 sent weekly; ASNs are event-driven — week-boundary effects"),
+            (_DIST_B_CAP,  "852 aggregates multi-DC inventory; per-DC ASNs can create apparent gaps"),
         ],
         "example": (
             f"{display_label('UNFI')} 852 (week of 2024-02-05): 96 cases SKU-GRANOLA-6PK sold\n"
@@ -194,8 +200,8 @@ _PATTERNS = [
             "shipment at dock. A dropped 810 means the payment cycle never starts."
         ),
         "partners": [
-            ("Walmart",  "997 SLA is 24 hours; any delay triggers AS2 retransmission requirement"),
-            ("UNFI",     "997 sometimes omitted for test ISA envelopes — filter by ISA11 qualifier"),
+            (_RETAILER_CAP,  "997 SLA is 24 hours; any delay triggers AS2 retransmission requirement"),
+            (_DIST_A_CAP,     "997 sometimes omitted for test ISA envelopes — filter by ISA11 qualifier"),
         ],
         "example": (
             f"856 ASN sent to {_DIST_B} — ISA control 000000042\n"

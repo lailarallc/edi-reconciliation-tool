@@ -121,16 +121,16 @@ def test_js_tables_render_the_display_fields_not_the_raw_ids():
             assert f"esc(row.{raw}" not in src and f"esc(r.{raw}" not in src, f"{path} renders raw {raw}"
 
 
-def test_partner_filter_shows_labels_in_label_order_and_keeps_ids_as_values(client, monkeypatch):
+def test_partner_filter_shows_labels_in_label_order_with_label_keys_as_values(client, monkeypatch):
     monkeypatch.setattr(db, "is_configured", lambda: True)
     monkeypatch.setattr(db, "query", _fake_query)
     r = client.get("/catalog")
     options = re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)</option>', r.text)
     partner_options = [(v, t.strip()) for v, t in options if v]
     assert partner_options[:3] == [
-        ("UNFI", "Distributor A"),
-        ("KEHE", "Distributor B"),
-        ("WALMARTUS", "National mass retailer"),
+        ("distributor-a", "Distributor A"),
+        ("distributor-b", "Distributor B"),
+        ("national-mass-retailer", "National mass retailer"),
     ], f"got {partner_options[:3]}"
 
 

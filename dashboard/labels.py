@@ -4,7 +4,8 @@ Reads the vendored reference/retailer_display_labels.json (synced from the
 cinderhaven-data-platform by scripts/refresh_canonical.py). The data keeps the
 real partner IDs; every rendered surface that puts a partner beside a
 Cinderhaven dollar figure shows the label instead (lailara-website DECISIONS
-2026-11-05). Display layer only: IDs, filter values, and queries are untouched.
+2026-11-05). IDs and queries keep the codes; filter values and ?partner= use
+partner_key (2026-12-04), so page data carries no code either.
 """
 
 from __future__ import annotations
@@ -94,3 +95,22 @@ def display_id(value, partner) -> str:
     for pattern in _ID_PATTERNS:
         text = pattern.sub(lambda m: f"{m.group(1)}{short}{m.group(2)}", text)
     return text
+
+
+def partner_key(partner) -> str:
+    """Public filter value for a partner: its label, slugged.
+
+    "UNFI" -> "distributor-a", "WALMARTUS" -> "national-mass-retailer". Filter
+    option values and ?partner= query strings are page data beside dollar
+    figures, so they carry this instead of the partner code.
+    """
+    return re.sub(r"[^a-z0-9]+", "-", display_label(partner, capitalize=False).lower()).strip("-")
+
+
+def partner_from_key(key) -> str:
+    """Partner code for a public filter value; "" when the key is unknown,
+    which the routes treat as no filter. Real codes are not accepted."""
+    for code in _PARTNER_CODE_TO_MAP_ID:
+        if key and partner_key(code) == key:
+            return code
+    return ""
