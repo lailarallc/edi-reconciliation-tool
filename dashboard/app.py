@@ -190,7 +190,8 @@ async def lifecycle_page(
     # so lifecycle.js carries no copy of them.
     partner_labels = [display_label(p, capitalize=False) for p in partners]
     lifecycle_json = json.dumps(
-        {**stats, "callouts": callouts, "source": "live", "partner_labels": partner_labels}
+        {**stats, "callouts": callouts, "source": "live", "partner_labels": partner_labels,
+         "planting_rate_pct": f"{PLANTING_RATE:.0%}"}
         if stats else {}
     )
     return templates.TemplateResponse(request, "lifecycle.html", {
@@ -199,6 +200,7 @@ async def lifecycle_page(
         "lifecycle_json":    lifecycle_json,
         "partners":          partners,
         "selected_partner":  partner,
+        "planting_rate_pct": f"{PLANTING_RATE:.0%}",
     })
 
 
@@ -334,7 +336,8 @@ async def api_lifecycle(partner: str = Query(default="")) -> JSONResponse:
     stats = get_lifecycle_stats(partner=code)
     if stats:
         callouts = get_callout_stats(partner=code)
-        return JSONResponse({**stats, "callouts": callouts, "source": "live"})
+        return JSONResponse({**stats, "callouts": callouts, "source": "live",
+                             "planting_rate_pct": f"{PLANTING_RATE:.0%}"})
     return JSONResponse({
         "ordered": 150, "shipped": 138, "invoiced": 150, "paid": 131,
         "callouts": [

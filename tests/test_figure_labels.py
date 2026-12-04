@@ -133,3 +133,39 @@ def test_methodology_states_the_852_window_and_5_percent_threshold(client):
     card = text[text.index("852 Sell-Through Gap 852_discrepancy"):][:1200]
     assert "whole corpus" in card and "longer than the four-to-six-week ordering cycle" in card
     assert "exceeds 5% of its lifetime purchases" in card
+
+
+# --- ruling 3: subtitle, lifecycle dollars, 852 card ---------------------------
+
+def test_dashboard_subtitle_does_not_say_money_at_risk(client, fake_db):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert "money is at risk" not in text
+    assert "ranked by the dollars attached to each planted error" in text
+
+
+def test_852_card_dollars_carry_the_planted_note(client, monkeypatch):
+    def q(sql, params=()):
+        if "group by exception_class" in sql:
+            return [{"exception_class": "852_discrepancy", "exception_count": 7,
+                     "total_dollar_impact": 1_800_000.0, "any_urgent": False}]
+        return []
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    card = text[text.index("852 Sell-Through Gap $1.8M"):][:160]
+    assert "dollars on errors planted at 30%, test corpus" in card, card
+
+
+def test_lifecycle_dollars_say_planted_errors_not_exposure(client, monkeypatch):
+    import dashboard.app as app_module
+    monkeypatch.setattr(app_module, "get_lifecycle_stats", lambda partner="": {"ordered": 10, "shipped": 9, "invoiced": 9, "paid": 8})
+    monkeypatch.setattr(app_module, "get_callout_stats", lambda partner="": [{"count": 1, "dollars": 500.0}])
+    monkeypatch.setattr(app_module, "get_lifecycle_partners", lambda: ["UNFI"])
+    page = client.get("/lifecycle").text
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    assert "dollars leak" not in text
+    assert "planted at a 30% rate in a test corpus" in text
+    blob = re.search(r'<script id="lifecycle-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+    assert json.loads(blob)["planting_rate_pct"] == "30%"
+    js = open("dashboard/static/js/lifecycle.js", encoding="utf-8").read()
+    assert "exposure" not in js.lower(), "lifecycle.js still labels planted-error dollars as exposure"
