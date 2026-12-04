@@ -74,7 +74,7 @@ class TestUnmappedClassHardError:
     def test_known_classes_pass_unmapped_check(self):
         entries = [_ledger_entry("short-pay", isa="000001001")]
         mart = [_mart_row("short_pay", po_number="PO-001")]
-        result = validate(entries, mart, {"000001001": "PO-001"})
+        result = validate(entries, mart, {"000001001": {"PO-001"}})
         assert len(result.unmapped_classes) == 0
 
 
@@ -82,7 +82,7 @@ class TestRecallShortPay:
     def test_short_pay_found(self):
         entries = [_ledger_entry("short-pay", isa="000001001")]
         mart = [_mart_row("short_pay", po_number="PO-001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, mart, isa_to_po)
         assert result.passed
         assert result.class_recall["short-pay"].hits == 1
@@ -90,7 +90,7 @@ class TestRecallShortPay:
 
     def test_short_pay_missing_fails(self):
         entries = [_ledger_entry("short-pay", isa="000001001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, [], isa_to_po)
         assert not result.passed
         assert result.class_recall["short-pay"].misses == 1
@@ -121,14 +121,14 @@ class TestRecallShippedNotInvoiced:
     def test_surfaces_as_qty_mismatch(self):
         entries = [_ledger_entry("shipped-not-invoiced", isa="000001001")]
         mart = [_mart_row("qty_mismatch", po_number="PO-001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, mart, isa_to_po)
         assert result.passed
         assert result.class_recall["shipped-not-invoiced"].hits == 1
 
     def test_silent_injection_acceptable(self):
         entries = [_ledger_entry("shipped-not-invoiced", isa="000001001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, [], isa_to_po)
         assert result.passed
         assert result.class_recall["shipped-not-invoiced"].invisible == 1
@@ -138,13 +138,13 @@ class TestRecallMappingDrift:
     def test_surfaces_as_ordered_not_asnd(self):
         entries = [_ledger_entry("mapping-drift", isa="000001001")]
         mart = [_mart_row("ordered_not_asnd", po_number="PO-001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, mart, isa_to_po)
         assert result.passed
 
     def test_missing_mart_row_fails(self):
         entries = [_ledger_entry("mapping-drift", isa="000001001")]
-        isa_to_po = {"000001001": "PO-001"}
+        isa_to_po = {"000001001": {"PO-001"}}
         result = validate(entries, [], isa_to_po)
         assert not result.passed
         assert result.class_recall["mapping-drift"].misses == 1
@@ -189,7 +189,7 @@ class TestMartClassCounts:
             _mart_row("short_pay", po_number="PO-002"),
             _mart_row("qty_mismatch", po_number="PO-003"),
         ]
-        result = validate(entries, mart, {"000001001": "PO-001"})
+        result = validate(entries, mart, {"000001001": {"PO-001"}})
         assert result.mart_class_counts["short_pay"] == 2
         assert result.mart_class_counts["qty_mismatch"] == 1
 
