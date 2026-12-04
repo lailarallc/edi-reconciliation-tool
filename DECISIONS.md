@@ -232,3 +232,7 @@ This preserves the history of why something is the way it is.
 - **Scope:** int_852_match `tolerance_852_pct` (0.05), catalog card, catalog/failure_patterns.md.
 - **Do not:** Change the 5% after seeing counts or recall; any change is a new ruling, recorded before the run.
 
+### 2026-12-04 — Recall counts a planted error found only on partner, order batch and PO (Shawn's ruling)
+- **Why:** The old validator credited 852/997 entries and unresolved ISAs to any partner's row, and resolved ISA numbers across generator chunks where they recur, so its recall could not fail. The post's "six of seven kinds found" rests on that number.
+- **Scope:** corpus/validate.py `validate` (strict) vs `validate_legacy` (reported beside it); 852 on partner + item; 997 on partner + batch + acknowledged document (997 ISA − 1). Rule stated on /catalog (fa49e21) before the validator changed.
+- **Do not:** Reintroduce a partner-level fallback, or change any detection check after seeing recall numbers.

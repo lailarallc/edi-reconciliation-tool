@@ -9,6 +9,18 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (latest) — Validator tightened on the branch; fresh recall run waits for DB approval
+
+**Did:** On `fix/misleading-figures` (pushed): fa49e21 /catalog states the recall matching rule (committed alone, before the validator); 1f18c9d strict `validate()` — found only on partner + order batch + PO (PO classes), partner + item (852), partner + batch + acknowledged document (997); no partner-level fallback; old function kept as `validate_legacy`; `main()` prints old vs new recall per class side by side and fails closed if ledger and DB batch counts differ. 9 gap tests (tests/test_validate_strict.py, incl. Distributor B 852) failed on the old validator (8 assertions, 1 missing function) and pass now. Batch recovery on the real ledger: KeHE 17, UNFI 19, Walmart 51; (partner, batch, class, ISA) has 0 duplicates. Unit suite 162 pass, 36 skip, 0 fail.
+
+**State:** No detection check changed after any count was seen. No model or validator has run on Postgres. Live site unchanged. The DB loaders in validate.py (`_load_doc_index`, `_load_strict_mart_rows`) are untested against a real database. 852 matches on partner + item only: its check runs over the whole corpus, so there is no batch or PO to match.
+
+**Next:**
+1. When Shawn approves DB access: limited login from an env var; back up edi_marts and verify restore; build into a separate schema; `python -m corpus.validate --schema <new> --staging-schema <new staging>`; report every number old/new and recall per class under both validators. No swap or deploy until Shawn says so.
+2. Visual check of relabeled pages at 1440px and 375px before any deploy.
+
+---
+
 ## 2026-12-04 (later) — Shawn's rulings 1–4 applied on the branch; DB steps wait for approval
 
 **Did:** On `fix/misleading-figures` (pushed): d4d4ba9 test_validate fixtures (3 failures since June were stale fixtures: 8520c21 made isa_to_po a set, tests passed strings); 6401ead per-SKU case packs (seed sku_case_packs.csv replaces uom_conversions.csv) + UoM 810 leg; 1a49e74 methodology states the 852 window and 5% threshold (committed before the model); 9c89708 int_852_match 5% rule; fb45671 subtitle, lifecycle dollars, 852 card relabeled. Unit suite 143 pass, 36 skip, 0 fail.
