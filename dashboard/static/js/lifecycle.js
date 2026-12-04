@@ -93,11 +93,13 @@
   }
 
   function calloutDesc(i, data) {
-    if (i === 0) return ["not shipped", "OTIF exposure"];
+    // Callout dollars sit on errors planted in a test corpus; the caption
+    // says so rather than presenting them as a loss estimate.
+    if (i === 0) return ["not shipped", "on planted errors"];
     if (i === 1) return data.invoiced > data.shipped
-      ? ["invoiced without ASN", "chargeback exposure"]
-      : ["ASN qty > invoice qty", "shipped-not-invoiced"];
-    return ["short-paid on remittance", "30-day dispute window"];
+      ? ["invoiced without ASN", "on planted errors"]
+      : ["ASN qty > invoice qty", "on planted errors"];
+    return ["short-paid on remittance", "on planted errors"];
   }
 
   function render(data) {
@@ -280,7 +282,8 @@
       .style("font-family", C.sans)
       .style("font-size", "11px")
       .style("fill", C.muted)
-      .text("Synthetic corpus" +
+      .text("Synthetic test corpus" +
+        (data.planting_rate_pct ? ", errors planted at " + data.planting_rate_pct : "") +
         (data.partner_labels && data.partner_labels.length
           ? " — " + data.partner_labels.join(" · ") : "") +
         ". UoM normalized to cases before comparison.");
@@ -311,7 +314,7 @@
     if (meta) {
       var dollars = (activeData && activeData.callouts && activeData.callouts[dd.callout])
         ? activeData.callouts[dd.callout].dollars : 0;
-      var dollarStr = dollars > 0 ? " · " + fmtDollarCompact(dollars) + " total exposure" : "";
+      var dollarStr = dollars > 0 ? " · " + fmtDollarCompact(dollars) + " on planted errors (test corpus)" : "";
       meta.textContent = dd.total > 0
         ? "Showing " + dd.loaded.toLocaleString() + " of " + dd.total.toLocaleString() + " orders" + dollarStr
         : "";
