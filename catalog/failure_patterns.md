@@ -266,6 +266,18 @@ No 997 received within 48 hours
 
 ---
 
+## How recall is measured
+
+Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks every planted error in the discrepancy ledger against the flagged rows. A planted error counts as found only when a flagged row of an acceptable class matches it on **partner**, **order batch** and **PO**.
+
+- Transmission (ISA) control numbers restart in every batch of 200 orders, so a control number alone does not identify a document. The ledger's batch is recovered from its order (the generator writes one batch after another); the database's from each batch's `loaded_at` stamp. The two batch counts must agree per partner, or the run stops.
+- 852 gap: partner and item. The check is a lifetime total per item, so it has no PO or batch of its own; the item is the one on the planted 852 line.
+- Missing 997: partner, batch and the acknowledged document (the generator numbers each 997 one above the document it acknowledges).
+- A row for a different partner, batch, PO or item does not count. Nothing falls back to "some row of this class exists".
+- Planted UoM errors (one each on an invoice) are under the one-case tolerance and are expected not to surface.
+
+Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
+
 ## Dispute window summary
 
 | Exception class | Window | Clock starts |
