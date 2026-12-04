@@ -118,12 +118,12 @@ The engine matches 820 remittance records to 810 invoices via `invoice_number` r
 
 **Exception class:** `uom_mismatch`
 **Documents involved:** 850 ↔ 856 ↔ 810 (unit-of-measure divergence)
-**Dollar impact:** `abs(ordered_vs_shipped_delta) × unit_price` after normalization attempt
+**Dollar impact:** `abs(ordered − normalized shipped or invoiced qty) × unit_price`, on the leg that diverged
 **Dispute window:** 60 days
 
 ### What it is
 
-The unit of measure in the 850 PO (PO1 segment) does not match the unit of measure in the 856 ASN (IT1 segment) or the 810 invoice, and the normalization lookup (via `uom_conversions.csv` seed) cannot resolve the divergence. The engine records a quantity delta using the normalized values.
+The 856 ASN or the 810 invoice states a line in a different unit of measure from the 850 PO, and after conversion to the PO's unit the quantity disagrees with the order by more than the one-case tolerance. Conversion uses each SKU's case pack from the `sku_case_packs.csv` seed. Errors smaller than the tolerance pass silently: one each over on a 12-count case is 1/12 of a case and is never flagged.
 
 ### Why it matters
 
@@ -131,7 +131,7 @@ UoM mismatches are stealth errors. The document counts look plausible (both say 
 
 ### How it surfaces in X12
 
-The staging models normalize all quantities to cases using `uom_conversions.csv`. When the resulting normalized quantities diverge, the engine checks whether the source documents had mismatched UoM codes (CA/CS/EA/PK). If the normalization itself is the source of the gap, the exception is `uom_mismatch` rather than `qty_mismatch`.
+`int_four_way_match` converts EA to CA by dividing by the SKU's case pack (CA to EA multiplies). It tests two legs: ordered vs shipped where the 856 UoM differs from the PO's, then ordered vs invoiced where the 810 UoM differs. Either one outside tolerance is `uom_mismatch` (column `uom_leg` says which); same-unit divergence is `qty_mismatch`. Until 2026-12-04 a flat 12 per case was used for every SKU, so the 15 SKUs that pack 24 or 6 showed as false shipped-not-invoiced gaps.
 
 ### Partner patterns in the synthetic corpus
 

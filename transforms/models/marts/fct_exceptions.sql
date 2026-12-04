@@ -126,7 +126,9 @@ uom_mismatch as (
         po_number,
         sku,
         'uom_mismatch'                              as exception_class,
-        abs(ordered_vs_shipped_delta) * unit_price  as dollar_impact,
+        -- the leg that diverged: 856 (shipped) or 810 (invoiced) vs ordered
+        abs(case when uom_leg = '810' then ordered_vs_invoiced_delta
+                 else ordered_vs_shipped_delta end) * unit_price as dollar_impact,
         60                                          as dispute_window_days,
         -- clock from ship date: UoM divergence is detected from the ASN documents
         asn_date                                    as dispute_date_anchor,

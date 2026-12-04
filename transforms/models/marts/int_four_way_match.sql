@@ -4,9 +4,13 @@
 
 -- Four-way match: 850 PO lines → 856 ASN items → 810 invoice lines → 820 payments.
 --
--- UoM normalization: quantities are converted to the PO's UoM using the
--- uom_conversions seed before comparison. Walmart 810 invoices in eaches (EA)
--- while 850 orders in cases (CA); the seed carries the per-partner factor.
+-- UoM normalization: quantities are converted to the PO's UoM before
+-- comparison, using each SKU's case pack from the sku_case_packs seed
+-- (EA -> CA divides by the case pack, CA -> EA multiplies). Walmart 810
+-- invoices in eaches (EA) while 850 orders in cases (CA). Until 2026-12-04 a
+-- flat 12 per case was used for every SKU; the 15 SKUs that pack 24 or 6 then
+-- normalized to 2x or 0.5x their cases and surfaced as false shipped_not_invoiced
+-- rows. A SKU missing from the seed falls back to 12, the generator's default.
 --
 -- Tolerance thresholds are dbt variables so they can be overridden per engagement:
 --   tolerance_qty_cases  (default: 1 case)
@@ -19,7 +23,9 @@
 --   shipped_not_invoiced— shipped qty > invoiced qty beyond tolerance
 --   invoiced_not_paid   — invoice present but no remittance payment
 --   short_pay           — paid_amount < invoice_amount beyond tolerance
---   uom_mismatch        — quantities diverge only after UoM normalization
+--   uom_mismatch        — ordered vs shipped (856 leg) or ordered vs invoiced
+--                         (810 leg) outside tolerance, where that document's
+--                         UoM differs from the PO's. uom_leg says which.
 --   qty_mismatch        — ordered vs shipped outside tolerance (no UoM explanation)
 
 {% set qty_tol    = var('tolerance_qty_cases', 1) %}
@@ -91,15 +97,11 @@ joined as (
                 then 0::numeric
             when asn.shipped_uom = po.unit_of_measure or asn.shipped_uom is null
                 then asn.shipped_qty
-            else asn.shipped_qty * coalesce(
-                (select conversion_factor
-                 from {{ ref('uom_conversions') }}
-                 where (partner_id = po.partner_id or partner_id = '')
-                   and from_uom = asn.shipped_uom
-                   and to_uom   = po.unit_of_measure
-                 order by partner_id desc   -- partner-specific before fallback ('')
-                 limit 1),
-                1.0)
+            when asn.shipped_uom = 'EA' and po.unit_of_measure = 'CA'
+                then asn.shipped_qty / coalesce(cp.case_pack, 12)
+            when asn.shipped_uom = 'CA' and po.unit_of_measure = 'EA'
+                then asn.shipped_qty * coalesce(cp.case_pack, 12)
+            else asn.shipped_qty
         end                                         as shipped_qty_normalized,
 
         inv.invoiced_qty,
@@ -110,15 +112,11 @@ joined as (
                 then 0::numeric
             when inv.invoiced_uom = po.unit_of_measure or inv.invoiced_uom is null
                 then inv.invoiced_qty
-            else inv.invoiced_qty * coalesce(
-                (select conversion_factor
-                 from {{ ref('uom_conversions') }}
-                 where (partner_id = po.partner_id or partner_id = '')
-                   and from_uom = inv.invoiced_uom
-                   and to_uom   = po.unit_of_measure
-                 order by partner_id desc
-                 limit 1),
-                1.0)
+            when inv.invoiced_uom = 'EA' and po.unit_of_measure = 'CA'
+                then inv.invoiced_qty / coalesce(cp.case_pack, 12)
+            when inv.invoiced_uom = 'CA' and po.unit_of_measure = 'EA'
+                then inv.invoiced_qty * coalesce(cp.case_pack, 12)
+            else inv.invoiced_qty
         end                                         as invoiced_qty_normalized,
 
         inv.invoice_number,
@@ -130,6 +128,8 @@ joined as (
         pay.paid_amount    is not null              as has_payment
 
     from po
+    left join {{ ref('sku_case_packs') }} cp
+        on  cp.sku = po.sku
     left join asn_agg     asn
         on  po.partner_id = asn.partner_id
         and po.po_number  = asn.po_number
@@ -149,6 +149,7 @@ final as (
         -- deltas (post-normalization)
         ordered_qty       - shipped_qty_normalized              as ordered_vs_shipped_delta,
         shipped_qty_normalized - invoiced_qty_normalized        as shipped_vs_invoiced_delta,
+        ordered_qty       - invoiced_qty_normalized             as ordered_vs_invoiced_delta,
         coalesce(invoice_amount, 0) - coalesce(paid_amount, 0) as invoice_vs_paid_delta,
 
         case
@@ -163,6 +164,13 @@ final as (
                  and shipped_uom is not null
                  and shipped_uom != po_uom
                 then 'uom_mismatch'
+            -- 810 leg, mirroring the 856 leg: the invoice is in a different UoM
+            -- and, after conversion, disagrees with the order beyond tolerance.
+            -- An error under one case (one each on a case of 12) passes silently.
+            when abs(ordered_qty - invoiced_qty_normalized) > {{ qty_tol }}
+                 and invoiced_uom is not null
+                 and invoiced_uom != po_uom
+                then 'uom_mismatch'
             when abs(ordered_qty - shipped_qty_normalized) > {{ qty_tol }}
                 then 'qty_mismatch'
             when abs(shipped_qty_normalized - invoiced_qty_normalized) > {{ qty_tol }}
@@ -172,7 +180,18 @@ final as (
             when abs(coalesce(invoice_amount, 0) - coalesce(paid_amount, 0)) > {{ dollar_tol }}
                 then 'short_pay'
             else 'matched'
-        end                                                      as match_status
+        end                                                      as match_status,
+
+        case
+            when has_asn and has_invoice
+                 and abs(ordered_qty - shipped_qty_normalized) > {{ qty_tol }}
+                 and shipped_uom is not null and shipped_uom != po_uom
+                then '856'
+            when has_asn and has_invoice
+                 and abs(ordered_qty - invoiced_qty_normalized) > {{ qty_tol }}
+                 and invoiced_uom is not null and invoiced_uom != po_uom
+                then '810'
+        end                                                      as uom_leg
 
     from joined
 )

@@ -103,12 +103,13 @@ _PATTERNS = [
         "label":          "UoM Mismatch",
         "tier":           "revenue",
         "documents":      "850 ↔ 856 ↔ 810 (unit divergence)",
-        "impact_formula": "abs(ordered_vs_shipped_delta) × unit_price",
+        "impact_formula": "abs(ordered − shipped or invoiced, normalized) × unit_price",
         "dispute_window": "60 days",
         "dispute_days":   60,
         "short":          (
-            "The unit of measure in the PO (850 PO1) does not match the ASN (856 IT1) "
-            "and normalization cannot resolve the divergence. "
+            "The ASN (856) or the invoice (810) states quantities in a different unit "
+            "from the PO (850), and after conversion to the PO's unit, using each SKU's "
+            "own case pack, it disagrees with the order by more than one case. "
             "The document counts look plausible — the units don't."
         ),
         "why":            (

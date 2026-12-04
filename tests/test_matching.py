@@ -168,6 +168,28 @@ class TestFourWayMatch:
         assert bad == 0, \
             f"{bad} rows have NULL shipped_uom but are classified as uom_mismatch"
 
+    def test_non_twelve_case_packs_do_not_read_as_over_invoiced(self):
+        """24- and 6-count SKUs invoiced in eaches must normalize to whole
+        ordered cases. With a flat 12 they read as 2x / 0.5x the order."""
+        bad = _scalar("""
+            select count(*)
+            from edi_marts.int_four_way_match f
+            join edi_staging.sku_case_packs cp on cp.sku = f.sku
+            where f.partner_id = 'WALMARTUS'
+              and cp.case_pack != 12
+              and f.has_invoice
+              and f.invoiced_qty = f.ordered_qty * cp.case_pack
+              and abs(f.ordered_qty - f.invoiced_qty_normalized) > 1
+        """)
+        assert bad == 0, f"{bad} exact-eaches invoices for non-12 packs normalize away from the order"
+
+    def test_uom_leg_set_exactly_on_uom_mismatch_rows(self):
+        bad = _scalar("""
+            select count(*) from edi_marts.int_four_way_match
+            where (match_status = 'uom_mismatch') != (uom_leg is not null)
+        """)
+        assert bad == 0
+
     def test_walmart_uom_normalization(self):
         """Walmart 810 invoices in EA; after normalization matched rows should exist."""
         matched = _scalar("""

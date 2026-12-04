@@ -112,3 +112,17 @@ def test_methodology_says_errors_smaller_than_the_tolerance_pass_silently(client
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
     i = text.index("UoM Mismatch uom_mismatch")
     assert "Errors smaller than the tolerance pass silently" in text[i:i + 1500]
+
+
+def test_uom_card_no_longer_claims_the_invoice_leg_is_untested(client, monkeypatch):
+    def q(sql, params=()):
+        if "group by exception_class" in sql:
+            return [{"exception_class": "ordered_not_asnd", "exception_count": 1,
+                     "total_dollar_impact": 1.0, "any_urgent": False}]
+        return []
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    card = text[text.index("UoM Mismatch"):][:200]
+    assert "not detectable at invoice level" not in card
+    assert "smaller errors pass silently" in card
