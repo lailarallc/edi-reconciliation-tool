@@ -230,11 +230,12 @@ class TestMatch852:
         assert bad == 0, f"{bad} rows have incorrect delta_qty calculation"
 
     def test_has_discrepancy_flag_consistent(self):
-        """has_discrepancy should be true iff abs(delta_qty) > 0."""
+        """has_discrepancy is true iff |delta| > 5% of lifetime shipped
+        (ruling 2026-12-04; was any nonzero delta, which flagged all 100)."""
         bad = _scalar("""
             select count(*)
             from edi_marts.int_852_match
-            where has_discrepancy != (abs(delta_qty) > 0)
+            where has_discrepancy != (abs(delta_qty) > 0.05 * total_shipped_qty)
         """)
         assert bad == 0, f"{bad} rows have inconsistent has_discrepancy flag"
 
