@@ -115,7 +115,10 @@ _PATTERNS = [
             "UoM mismatches are stealth errors. Both documents may say '24' but one "
             "means cases and the other means eaches. A 12-count case pack means the "
             "retailer ordered 288 units but received 24 — a 12× gap invisible without "
-            "unit normalization."
+            "unit normalization. "
+            "Errors smaller than the tolerance pass silently: the check allows one "
+            "case per line, so a unit error under one case (one each over on a "
+            "12-count case is 1/12 of a case) is never flagged."
         ),
         "partners": [
             (_RETAILER_CAP,  "850 PO1 in CA (cases); 810 IT1 in EA (eaches) — eaches invoicing quirk"),

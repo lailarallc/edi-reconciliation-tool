@@ -104,3 +104,11 @@ def test_missing_997_card_shows_rate_with_count(client, monkeypatch):
     card = text[i:i + 200]
     assert "15.0%" in card, card
     assert "4,804 of 32,000" in card, card
+
+
+# --- item 4: the methodology page says sub-tolerance errors pass silently ----
+
+def test_methodology_says_errors_smaller_than_the_tolerance_pass_silently(client):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
+    i = text.index("UoM Mismatch uom_mismatch")
+    assert "Errors smaller than the tolerance pass silently" in text[i:i + 1500]
