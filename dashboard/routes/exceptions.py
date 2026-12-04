@@ -206,6 +206,43 @@ def get_exception_summary(
         raise
 
 
+def get_997_rate(date_start: str = "", date_end: str = "") -> dict[str, Any] | None:
+    """Unacknowledged outbound transmissions as a share of all of them.
+
+    Thousands of documents are too many to read as a list, so the card shows
+    the rate with the count beside it. Same date window as the cards, on the
+    document date.
+    """
+    if not db.is_configured():
+        return None
+    try:
+        date_start = date_start if _is_iso_date(date_start) else ""
+        date_end = date_end if _is_iso_date(date_end) else ""
+        conditions, params = [], []
+        if date_start:
+            conditions.append("doc_date >= %s")
+            params.append(date_start)
+        if date_end:
+            conditions.append("doc_date <= %s")
+            params.append(date_end)
+        where = f"where {' and '.join(conditions)}" if conditions else ""
+        rows = db.query(f"""
+            select count(*) filter (where ack_missing_or_late) as unacked,
+                   count(*)                                    as transmissions
+            from {_SCHEMA}.int_997_match
+            {where}
+        """, tuple(params))
+        if not rows or not rows[0]["transmissions"]:
+            return None
+        unacked = int(rows[0]["unacked"])
+        total = int(rows[0]["transmissions"])
+        return {"unacked": unacked, "transmissions": total,
+                "rate_fmt": f"{unacked / total:.1%}"}
+    except Exception:
+        logger.exception("get_997_rate query failed")
+        raise
+
+
 def get_exceptions(
     partner: str = "",
     exception_class: str = "",
