@@ -9,6 +9,25 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (DB run) — Backup verified, strict schema built, recall run old vs new; no swap, no deploy
+
+**Did:** Shawn lifted the admin-login rule for this run only (postgres login, password from env, never printed); the exception has ended. Tunnel opened and closed (no port listening at end).
+- Backup: `C:/Users/mssha/backups/edi-reconciliation-tool/edi_marts_20261204.dump` (1,924,032 bytes, pg_dump -Fc, PG17) + dependency dump `edi_raw_staging_deps_20261204.dump` (2,728,352 bytes). Restored into a throwaway local PG17 cluster (scratchpad, port 55432): all 11 counts match production. PASSED.
+- Built `edi_marts_strict` on production (f65fdd4 adds a `build_schema` var; default naming unchanged). Nothing in edi_raw/edi_staging/edi_marts written; edi_marts counts re-checked identical after the build.
+- fct_exceptions old → new: total 519,336 → 27,557; missing_997_ack 487,211 → 4,604; shipped_not_invoiced 9,386 → 97 ($1,807,711 → $41,372); short_pay 4,002 → 4,120 ($439,864 → $446,384); 852_discrepancy 100 → 99 ($1,755,607 → $1,748,321); ordered_not_asnd 9,188 and qty_mismatch 9,449 unchanged; uom_mismatch 0 → 0.
+- Recall (ledger 22,476 entries; batches KeHE 17 / UNFI 19 / Walmart 51 agree with DB), legacy vs strict on new marts: SNI 100% vs 100% of visible (4,289 found, 333 of 4,622 silent); short-pay 99.9% vs 83.9%; ordered-not-asnd 100 vs 100; mapping-drift 100 vs 100; 852 100% vs 95.5%; 997 100% vs 95.4%; uom n/a (3,065 invisible). On old marts, strict: short-pay 81.5%, 997 91.3%, others 100%.
+- Integration tests: old marts 7 fail / 26 pass; new marts 2 fail / 31 pass.
+
+**State:** edi_marts_strict exists on production beside edi_marts; live site and edi_marts untouched; branch pushed (f65fdd4). No detection check changed after the numbers.
+
+**Next:**
+1. Fix int_997_match performance before any deploy: the lateral join is a nested loop (each of ~14.8k documents rescans 27.7k acks with to_date): one read took 31+ min on production (cancelled), the local fct build 394 s. The 997-heavy integration tests and both recall runs were run against the verified local copy; local strict build matched production per class, rows and dollars.
+2. Two failing integration tests on new marts are pre-existing: `test_delta_calculation_is_correct` queries columns that never existed (reported_qty/shipped_qty; since a466814); `test_dollar_impact_is_non_negative` contradicts the 2026-07 signed-impact design (97 SNI rows negative). Shawn to rule.
+3. Shawn to rule on the post's recall claim given short-pay 83.9% (788 misses, KeHE-heavy) and the SNI silent count.
+4. Swap/deploy only on Shawn's word; drop edi_marts_strict afterwards on his word.
+
+---
+
 ## 2026-12-04 (latest) — Validator tightened on the branch; fresh recall run waits for DB approval
 
 **Did:** On `fix/misleading-figures` (pushed): fa49e21 /catalog states the recall matching rule (committed alone, before the validator); 1f18c9d strict `validate()` — found only on partner + order batch + PO (PO classes), partner + item (852), partner + batch + acknowledged document (997); no partner-level fallback; old function kept as `validate_legacy`; `main()` prints old vs new recall per class side by side and fails closed if ledger and DB batch counts differ. 9 gap tests (tests/test_validate_strict.py, incl. Distributor B 852) failed on the old validator (8 assertions, 1 missing function) and pass now. Batch recovery on the real ledger: KeHE 17, UNFI 19, Walmart 51; (partner, batch, class, ISA) has 0 duplicates. Unit suite 162 pass, 36 skip, 0 fail.
