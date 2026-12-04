@@ -85,3 +85,22 @@ def test_each_of_the_four_class_totals_carries_the_planted_note_and_rate(client,
         i = text.index(f"{label} {amount}")
         card = text[i:i + 160]
         assert "dollars on errors planted at 30%, test corpus" in card, f"{label} card: {card}"
+
+
+# --- item 2: missing 997 as a rate with the count beside it -----------------
+
+def test_missing_997_card_shows_rate_with_count(client, monkeypatch):
+    def q(sql, params=()):
+        if "int_997_match" in sql and "transmissions" in sql:
+            return [{"unacked": 4_804, "transmissions": 32_000}]
+        if "group by exception_class" in sql:
+            return [{"exception_class": "missing_997_ack", "exception_count": 4_804,
+                     "total_dollar_impact": 0.0, "any_urgent": False}]
+        return []
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    i = text.index("Missing 997 ACK")
+    card = text[i:i + 200]
+    assert "15.0%" in card, card
+    assert "4,804 of 32,000" in card, card
