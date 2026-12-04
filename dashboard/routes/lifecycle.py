@@ -212,6 +212,10 @@ def get_lifecycle_drilldown(
                 row["dispute_window_expires_at"] = str(
                     row["dispute_window_expires_at"]
                 )
+            # JSON page data beside dollar figures: no raw partner code or
+            # the IDs that embed it; the *_label/*_display fields carry them.
+            for raw in ("partner_id", "po_number", "invoice_number"):
+                row.pop(raw, None)
         return {"total": total, "rows": rows}
     except Exception:
         logger.exception("get_lifecycle_drilldown query failed")

@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import dashboard.db as db
-from dashboard.labels import display_id, display_label
+from dashboard.labels import display_id, display_label, partner_from_key, partner_key
 from dashboard.routes.exceptions import (
     get_exception_summary,
     get_exceptions,
@@ -48,6 +48,7 @@ templates = Jinja2Templates(directory=str(_ROOT / "templates"))
 # Partner IDs, and the PO/invoice numbers that embed them, render as public
 # labels (lailara-website DECISIONS 2026-11-05).
 templates.env.filters["partner_label"] = display_label
+templates.env.filters["partner_key"] = partner_key
 templates.env.filters["display_id"] = display_id
 
 logger = logging.getLogger(__name__)
@@ -95,7 +96,7 @@ async def dashboard(
         date_start=date_start, date_end=date_end,
     )
     exceptions = get_exceptions(
-        partner=partner, exception_class=exception_class,
+        partner=partner_from_key(partner), exception_class=exception_class,
         date_start=date_start, date_end=date_end,
     )
     partners   = get_partners()
@@ -148,7 +149,7 @@ async def exception_rows(
     date_end: str = Query(default=""),
 ):
     exceptions = get_exceptions(
-        partner=partner, exception_class=exception_class,
+        partner=partner_from_key(partner), exception_class=exception_class,
         date_start=date_start, date_end=date_end,
     )
     return templates.TemplateResponse(request, "_exception_rows.html", {
@@ -177,9 +178,10 @@ async def lifecycle_page(
     request: Request,
     partner: str = Query(default=""),
 ):
-    stats = get_lifecycle_stats(partner=partner)
+    code = partner_from_key(partner)
+    stats = get_lifecycle_stats(partner=code)
     partners = get_lifecycle_partners()
-    callouts = get_callout_stats(partner=partner)
+    callouts = get_callout_stats(partner=code)
     # The chart footer names the partners; labels come from the shared map here,
     # so lifecycle.js carries no copy of them.
     partner_labels = [display_label(p, capitalize=False) for p in partners]
@@ -265,9 +267,10 @@ async def api_catalog_drilldown(
     try:
         conditions = ["exception_class = %s"]
         params: list = [exception_class]
-        if partner:
+        code = partner_from_key(partner)
+        if code:
             conditions.append("partner_id = %s")
-            params.append(partner)
+            params.append(code)
         date_frag, date_params = _date_where(date_start, date_end)
         if date_frag:
             conditions.append(date_frag)
@@ -303,6 +306,10 @@ async def api_catalog_drilldown(
                 still_open += 1
             elif row["dispute_window_days"] is not None:
                 expired += 1
+            # Page data sits beside dollar figures: drop the raw partner code
+            # and the IDs that embed it; the *_label/*_display fields stay.
+            for raw in ("partner_id", "po_number", "invoice_number"):
+                row.pop(raw, None)
         return JSONResponse({
             "rows": rows,
             "summary": {
@@ -319,9 +326,10 @@ async def api_catalog_drilldown(
 
 @app.get("/api/lifecycle")
 async def api_lifecycle(partner: str = Query(default="")) -> JSONResponse:
-    stats = get_lifecycle_stats(partner=partner)
+    code = partner_from_key(partner)
+    stats = get_lifecycle_stats(partner=code)
     if stats:
-        callouts = get_callout_stats(partner=partner)
+        callouts = get_callout_stats(partner=code)
         return JSONResponse({**stats, "callouts": callouts, "source": "live"})
     return JSONResponse({
         "ordered": 150, "shipped": 138, "invoiced": 150, "paid": 131,
@@ -341,6 +349,6 @@ async def api_lifecycle_drilldown(
     offset: int = Query(default=0, ge=0),
 ) -> JSONResponse:
     result = get_lifecycle_drilldown(
-        callout_index=callout, partner=partner, offset=offset
+        callout_index=callout, partner=partner_from_key(partner), offset=offset
     )
     return JSONResponse(result)

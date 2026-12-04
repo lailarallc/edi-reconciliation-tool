@@ -28,7 +28,7 @@
       <select id="lifecycle-partner-filter" name="partner" onchange="this.form.submit()">
         <option value="">All partners</option>
         {% for p in partners %}
-        <option value="{{ p }}" {{ 'selected' if p == selected_partner else '' }}>{{ p | partner_label }}</option>
+        <option value="{{ p | partner_key }}" {{ 'selected' if (p | partner_key) == selected_partner else '' }}>{{ p | partner_label }}</option>
         {% endfor %}
       </select>
     </div>
