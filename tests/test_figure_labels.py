@@ -1,0 +1,87 @@
+"""Headline and class totals say they are planted-error dollars (no DB).
+
+Item 1 (2026-12-04): the headline and the four exposure class totals are
+dollars attached to errors planted in a test corpus; the screen says so and
+shows the planting rate beside them.
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+import dashboard.db as db
+
+_REAL_CODES = re.compile(r"(?i)\b(kehe|unfi|walmartus|walmart|wmt)\b")
+_EXPOSURE_CLASSES = ("ordered_not_asnd", "shipped_not_invoiced", "short_pay", "qty_mismatch")
+
+
+@pytest.fixture
+def client():
+    from dashboard.app import app
+    with TestClient(app) as c:
+        yield c
+
+
+def _summary_query(sql, params=()):
+    """Answer the summary, partner and row queries; record partner params."""
+    _summary_query.calls.append((sql, params))
+    if "distinct partner_id" in sql:
+        return [{"partner_id": p} for p in ("UNFI", "KEHE", "WALMARTUS")]
+    if "group by exception_class" in sql:
+        return [
+            {"exception_class": c, "exception_count": 10 + i,
+             "total_dollar_impact": 1_000_000.0 * (i + 1), "any_urgent": False}
+            for i, c in enumerate(_EXPOSURE_CLASSES)
+        ]
+    if "dollar_impact," in sql:
+        return [{
+            "partner_id": "KEHE", "exception_class": "short_pay",
+            "po_number": "DPO-KEHE-004127", "sku": "CHP-PS-009",
+            "invoice_number": "KEHE-INV-004127", "dollar_impact": 1234.0,
+            "dispute_window_days": 30, "dispute_window_expires_at": "2026-12-01",
+            "dispute_urgent": False, "match_status": "short_pay", "total_count": 1,
+        }]
+    return []
+
+
+_summary_query.calls = []
+
+
+@pytest.fixture
+def fake_db(monkeypatch):
+    _summary_query.calls = []
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", _summary_query)
+    return _summary_query
+
+
+# --- item 1: planted-error dollars -------------------------------------------
+
+def test_planting_rate_matches_the_corpus_generator_default():
+    from dashboard.routes.exceptions import PLANTING_RATE
+    src = open("corpus/generator/__main__.py", encoding="utf-8").read()
+    m = re.search(r'"--injection-rate", type=float, default=([0-9.]+)', src)
+    assert m, "generator --injection-rate default not found"
+    assert PLANTING_RATE == float(m.group(1))
+
+
+def test_headline_says_planted_errors_in_a_test_corpus_with_the_rate(client, fake_db):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert "Total Exposure" not in text, "headline still reads as an exposure estimate"
+    head = text[text.index("Dollars on planted errors"):][:400]
+    assert "$10.0M" in head
+    assert "Test corpus" in head and "30%" in head
+    assert "Not an estimate of any brand's loss" in head
+
+
+def test_each_of_the_four_class_totals_carries_the_planted_note_and_rate(client, fake_db):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    for label, amount in (("Ordered, Not ASN'd", "$1.0M"), ("Shipped, Not Invoiced", "$2.0M"),
+                          ("Short Pay", "$3.0M"), ("Quantity Mismatch", "$4.0M")):
+        i = text.index(f"{label} {amount}")
+        card = text[i:i + 160]
+        assert "dollars on errors planted at 30%, test corpus" in card, f"{label} card: {card}"

@@ -39,6 +39,13 @@ _EXPOSURE_CLASSES = frozenset({
     "qty_mismatch",
 })
 
+# Rate at which the corpus generator planted each error class
+# (corpus/generator/__main__.py --injection-rate default; the live corpus was
+# generated at this rate, HANDOFF 2026-07-13). Every dollar figure in the
+# exposure cards is attached to a planted error, so the figure scales with this
+# rate and says nothing about any brand's loss. Shown beside those figures.
+PLANTING_RATE = 0.3
+
 _CLASS_LABELS = {
     "ordered_not_asnd":      "Ordered, Not ASN'd",
     "shipped_not_invoiced":  "Shipped, Not Invoiced",
@@ -173,6 +180,7 @@ def get_exception_summary(
                     "any_urgent": bool(row["any_urgent"]),
                     "ops_only": cls == "missing_997_ack",
                     "no_dispute_clock": cls in _NO_DISPUTE_CLOCK,
+                    "exposure": cls in _EXPOSURE_CLASSES,
                 })
             else:
                 result.append({
@@ -184,6 +192,7 @@ def get_exception_summary(
                     "any_urgent": False,
                     "ops_only": cls == "missing_997_ack",
                     "no_dispute_clock": cls in _NO_DISPUTE_CLOCK,
+                    "exposure": cls in _EXPOSURE_CLASSES,
                 })
 
         total_exposure = sum(
