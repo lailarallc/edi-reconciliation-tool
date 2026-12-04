@@ -64,9 +64,10 @@ EXPECTED_SURFACE: dict[str, SurfaceRule] = {
     ),
 
     # Walmart UoM: +1 each on 810 IT1.  1/case_pack of a case is well
-    # within the 1-case tolerance.  The mart's uom_mismatch branch tests the
-    # 856 leg (shipped_uom ≠ po_uom), never the 810 leg.  Every injection
-    # produces zero mart rows.  Explicitly mapped as no-surface.
+    # within the 1-case tolerance.  The mart's uom_mismatch check tests both
+    # the 856 and (since 2026-12-04) the 810 leg, but a sub-case error passes
+    # silently on either.  Every injection produces zero mart rows.  Explicitly
+    # mapped as no-surface.
     "uom-mismatch": SurfaceRule(
         acceptable=frozenset(),
         may_be_invisible=True,
