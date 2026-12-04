@@ -224,9 +224,24 @@
     evaluated in precedence order: missing ASN &rarr; missing invoice &rarr; UoM mismatch &rarr; quantity
     mismatch &rarr; shipped-not-invoiced &rarr; missing payment &rarr; short pay. A line failing an earlier
     check is never evaluated against later checks — the first failure is the one that matters
-    for triage. Two injector classes (mapping drift and UoM mismatch on the 810 leg) are
-    structurally invisible to the mart by design; their presence is validated by
-    <code>corpus/validate.py</code>, not by per-class mart counts.
+    for triage. Mapping drift has no class of its own: a corrupted ASN item code leaves the PO
+    line without its ASN, so it surfaces as missing ASN or quantity mismatch. The planted UoM
+    error (one each on an invoice) is under the one-case tolerance on both legs and never surfaces.
+  </p>
+
+  <p class="recall-method" id="recall" style="font-size:13px;color:var(--text-secondary);margin-top:16px;max-width:720px;line-height:1.5;">
+    <strong>How recall is measured</strong> (rule set 2026-12-04, before the run it governs).
+    <code>corpus/validate.py</code> checks every planted error in the ledger against the flagged rows.
+    A planted error counts as found only when a flagged row of an acceptable class matches it on
+    <em>partner</em>, <em>order batch</em> and <em>PO</em>. Transmission control numbers restart in
+    every batch of 200 orders, so a control number alone does not identify a document: the ledger's
+    batch comes from its order, the database's from each batch's load time, and the two batch counts
+    must agree per partner or the run stops. For the 852 gap the match is partner and item: the
+    check is a lifetime total per item, so it has no PO or batch of its own; the item is the one
+    on the planted 852 line. For a missing 997 the match is partner, batch and the acknowledged
+    document. A row for a different partner, batch, PO or item does not count, and nothing falls
+    back to "some row of this class exists". Recall is reported per planted class, under the
+    previous rule and this one side by side. No detection check is changed after the numbers are seen.
   </p>
 </section>
 

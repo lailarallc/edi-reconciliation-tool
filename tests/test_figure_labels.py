@@ -169,3 +169,12 @@ def test_lifecycle_dollars_say_planted_errors_not_exposure(client, monkeypatch):
     assert json.loads(blob)["planting_rate_pct"] == "30%"
     js = open("dashboard/static/js/lifecycle.js", encoding="utf-8").read()
     assert "exposure" not in js.lower(), "lifecycle.js still labels planted-error dollars as exposure"
+
+
+def test_methodology_states_the_recall_matching_rule(client):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
+    rule = text[text.index("How recall is measured"):][:1500]
+    for phrase in ("partner , order batch and PO", "partner and item",
+                   "A row for a different partner, batch, PO or item does not count",
+                   "No detection check is changed after the numbers are seen"):
+        assert phrase in rule, phrase
