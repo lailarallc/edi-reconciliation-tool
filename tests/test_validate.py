@@ -7,7 +7,7 @@ from corpus.validate import (
     EXPECTED_SURFACE,
     ClassRecall,
     ValidationResult,
-    validate,
+    validate_legacy as validate,
     format_report,
 )
 
