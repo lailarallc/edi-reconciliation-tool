@@ -9,6 +9,21 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (causes) — Why strict recall misses; two old tests fixed; no detection check changed
+
+**Did (local copy only, no production connection):** ea2db85 on `fix/misleading-figures` (pushed): the 852 delta test now uses total_reported_qty/total_shipped_qty (it queried columns that never existed); the non-negative dollar test now exempts shipped_not_invoiced, signed by the 2026-07 design. Neither deleted. Integration 34/34 pass on the local copy; unit 162 pass, 37 skip.
+
+**Causes found (not fixed, per Shawn):**
+- 788 missed short pays: every one resolves to its PO, but every line of that PO stops earlier in the int_four_way_match status cascade, so short_pay is never evaluated. 543 share the PO with another plant (418 ASN removal, 93 SN1 bump, 32 mapping drift). 245 have no other plant: 184 POs the clean corpus shipped short (qty_mismatch), 53 KeHE POs with no ASN at all (13 lost theirs when a neighbour's multi-stop 856 was removed, and the ledger records only the neighbour's PO; 40 the generator never wrote an 856 for, yet invoiced and paid), 8 with shipped-vs-invoiced gaps.
+- 333 silent shipped-not-invoiced: all 333 are 1-case SN1 bumps; the check flags only gaps over the 1-case tolerance. The old flat-12 conversion hid this: it flagged these POs for a false invoice gap (90 silent then, 333 now).
+- 852 flags 99 of 100: the lifetime gap (median 10.6% of shipped) is not the planted 852 cuts (median 0.5%). It is shipments missing from the 856s: on KeHE/UNFI, 66% planted ASN removals, 12% planted mapping drift, 21% orders with no ASN and nothing planted. Counting those orders as shipped and adding back the planted cuts, all 100 items fall within 5% (gap -3.5% to 0%).
+
+**State:** Production `edi_marts_strict` still has the slow lateral 997 view; no production access since the DB run.
+
+**Next:** Shawn rules on the production rebuild of edi_marts_strict with 71759e7, and on whether any of the three causes changes the ledger contract or the generator (each is a ruling, not a fix).
+
+---
+
 ## 2026-12-04 (997 speed) — int_997_match rewritten as a hash join; same rows
 
 **Did:** 71759e7 on `fix/misleading-figures` (pushed): the lateral join is replaced by row_number() over an equi-join (partner, control number, functional id) with the same 7-day window. On the verified local copy: old and new views both 30,975 rows, 0 differences either way, 4,604 flagged in both, no tied earliest 997s, fct_exceptions identical per class (rows and dollars). Full read 253.6 s → 0.47 s; fct_exceptions build 394 s → 1.2 s; integration suite 25m47s → 10 s. New test `test_a_full_read_finishes_within_60_seconds` failed on the lateral view, passes now. Integration: 32 pass, 2 fail (the two pre-existing tests below). Unit: 162 pass, 37 skip.
