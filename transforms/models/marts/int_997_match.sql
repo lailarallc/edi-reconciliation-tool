@@ -64,6 +64,37 @@ acks as (
         ack_date,
         acceptance_code
     from {{ ref('stg_997_acks') }}
+),
+
+-- Each document's earliest 997 dated on or after it, within the lookahead.
+-- An equi-join on partner, control number and functional id lets Postgres hash
+-- the 997s once. The first one-row-per-document version used a lateral join
+-- with limit 1, which rescanned every 997 for each document: one read took
+-- 31+ minutes on production (2026-12-04). Same rule, same rows.
+first_ack as (
+    select *
+    from (
+        select
+            d.partner_id,
+            d.document_type,
+            d.isa_control_number,
+            d.doc_date,
+            ack.acknowledged_gs_control,
+            ack.ack_date,
+            ack.acceptance_code,
+            row_number() over (
+                partition by d.partner_id, d.document_type, d.isa_control_number, d.doc_date
+                order by ack.ack_date
+            ) as ack_rank
+        from outbound_docs d
+        join acks ack
+            on  ack.partner_id                 = d.partner_id
+            and ack.acknowledged_gs_control    = d.isa_control_number::integer
+            and ack.acknowledged_functional_id = d.expected_functional_id
+            and ack.ack_date >= d.doc_date
+            and ack.ack_date <= d.doc_date + {{ var('ack_lookahead_days', 7) }}
+    ) ranked
+    where ack_rank = 1
 )
 
 select
@@ -98,14 +129,8 @@ select
     end                                         as ack_status
 
 from outbound_docs d
-left join lateral (
-    select ack.acknowledged_gs_control, ack.ack_date, ack.acceptance_code
-    from acks ack
-    where ack.partner_id                 = d.partner_id
-      and ack.acknowledged_gs_control    = d.isa_control_number::integer
-      and ack.acknowledged_functional_id = d.expected_functional_id
-      and ack.ack_date >= d.doc_date
-      and ack.ack_date <= d.doc_date + {{ var('ack_lookahead_days', 7) }}
-    order by ack.ack_date
-    limit 1
-) a on true
+left join first_ack a
+    on  a.partner_id         = d.partner_id
+    and a.document_type      = d.document_type
+    and a.isa_control_number = d.isa_control_number
+    and a.doc_date           = d.doc_date
