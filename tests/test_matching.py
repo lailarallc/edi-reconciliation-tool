@@ -221,11 +221,15 @@ class TestMatch852:
         assert unfi > 0, "UNFI should have 852 activity rows"
 
     def test_delta_calculation_is_correct(self):
-        """delta_qty = reported_qty - shipped_qty."""
+        """delta_qty = total_reported_qty - total_shipped_qty.
+
+        Until 2026-12-04 this queried reported_qty and shipped_qty, columns
+        int_852_match has never had, so it errored instead of testing.
+        """
         bad = _scalar("""
             select count(*)
             from edi_marts.int_852_match
-            where delta_qty != reported_qty - shipped_qty
+            where delta_qty != total_reported_qty - total_shipped_qty
         """)
         assert bad == 0, f"{bad} rows have incorrect delta_qty calculation"
 
@@ -337,13 +341,19 @@ class TestMatch997:
 @pytest.mark.skipif(not _has_db(), reason="No database credentials")
 class TestFctExceptions:
     def test_dollar_impact_is_non_negative(self):
-        """All exception dollar impacts should be >= 0."""
+        """Every class but shipped_not_invoiced carries dollar_impact >= 0.
+
+        shipped_not_invoiced is signed by design (2026-07 signed-impact fix,
+        see the fct_exceptions header): positive = under-billed, negative =
+        over-invoiced, and exposure sums abs() so directions never net.
+        """
         bad = _scalar("""
             select count(*)
             from edi_marts.fct_exceptions
             where dollar_impact < 0
+              and exception_class != 'shipped_not_invoiced'
         """)
-        assert bad == 0, f"{bad} rows have negative dollar_impact"
+        assert bad == 0, f"{bad} rows outside shipped_not_invoiced have negative dollar_impact"
 
     def test_exception_classes_are_valid(self):
         valid = {
