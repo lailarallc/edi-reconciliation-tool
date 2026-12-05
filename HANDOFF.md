@@ -9,6 +9,20 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (997 speed) — int_997_match rewritten as a hash join; same rows
+
+**Did:** 71759e7 on `fix/misleading-figures` (pushed): the lateral join is replaced by row_number() over an equi-join (partner, control number, functional id) with the same 7-day window. On the verified local copy: old and new views both 30,975 rows, 0 differences either way, 4,604 flagged in both, no tied earliest 997s, fct_exceptions identical per class (rows and dollars). Full read 253.6 s → 0.47 s; fct_exceptions build 394 s → 1.2 s; integration suite 25m47s → 10 s. New test `test_a_full_read_finishes_within_60_seconds` failed on the lateral view, passes now. Integration: 32 pass, 2 fail (the two pre-existing tests below). Unit: 162 pass, 37 skip.
+
+**State:** Production `edi_marts_strict` still holds the slow lateral view (built before 71759e7); its rows are identical. No production access since the DB run; live site and edi_marts untouched. No detection check changed.
+
+**Next:**
+1. Shawn: rebuild edi_marts_strict on production with 71759e7 before any swap (needs DB access again).
+2. Shawn to rule on the two pre-existing failing integration tests (852 delta test queries nonexistent columns; non-negative dollar test contradicts the signed-impact design).
+3. Shawn to rule on the post's recall claim (strict: short-pay 83.9%, 852 95.5%, 997 95.4%).
+4. Swap/deploy only on Shawn's word.
+
+---
+
 ## 2026-12-04 (DB run) — Backup verified, strict schema built, recall run old vs new; no swap, no deploy
 
 **Did:** Shawn lifted the admin-login rule for this run only (postgres login, password from env, never printed); the exception has ended. Tunnel opened and closed (no port listening at end).
