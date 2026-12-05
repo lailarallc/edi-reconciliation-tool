@@ -251,6 +251,23 @@ class TestMatch997:
         total = _scalar("select count(*) from edi_marts.int_997_match")
         assert total > 0, "int_997_match should have rows (outbound docs)"
 
+    def test_a_full_read_finishes_within_60_seconds(self):
+        """The dashboard reads this view on every page load. The first
+        one-row-per-document version (lateral join) rescanned every 997 for
+        each document and took 31+ minutes for one read on production."""
+        import psycopg2
+        conn = _connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("set statement_timeout = '60s'")
+                try:
+                    cur.execute("select count(*) from edi_marts.int_997_match where ack_missing_or_late")
+                except psycopg2.errors.QueryCanceled:
+                    pytest.fail("int_997_match took over 60 s for one full read")
+                assert cur.fetchone()[0] >= 0
+        finally:
+            conn.close()
+
     def test_one_row_per_outbound_document(self):
         """ISA numbers recur across generator chunks; a 997 join must not fan
         a document out to one row per chunk (487,211 rows before 2026-12-04)."""
