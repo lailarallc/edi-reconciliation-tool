@@ -7,8 +7,10 @@ configured database cannot be reached, db.query raises db.DataUnavailable
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import dashboard.db as db
@@ -241,6 +243,19 @@ def get_997_rate(date_start: str = "", date_end: str = "") -> dict[str, Any] | N
     except Exception:
         logger.exception("get_997_rate query failed")
         raise
+
+
+# Planted 852 cuts by item, written by `corpus.validate --write-852-summary`
+# from the run that validated the live build (ruling 2026-12-05).
+RECALL_852_PATH = Path(__file__).resolve().parent.parent / "data" / "recall_852.json"
+
+
+def get_852_recall() -> dict[str, int] | None:
+    """Planted 852 cuts: above the 5% line, found, below it. None if absent."""
+    try:
+        return json.loads(RECALL_852_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
 
 
 def get_852_split() -> dict[str, Any] | None:

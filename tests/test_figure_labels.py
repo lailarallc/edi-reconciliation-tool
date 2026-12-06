@@ -203,3 +203,21 @@ def test_852_card_shows_explained_and_unexplained_parts(client, monkeypatch):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
     assert ("0 of 100 items over 5% unexplained. Sell-through minus ASN-shipped: +519,567 cases = "
             "+608,328 explained (orders already reported without an ASN) -88,761 unexplained.") in text
+
+
+def test_852_card_states_the_pipeline_limit_and_planted_cut_counts(client, fake_db, monkeypatch, tmp_path):
+    import dashboard.routes.exceptions as ex
+    f = tmp_path / "recall_852.json"
+    f.write_text('{"items_cut": 31, "above_line": 24, "found": 23, "below_line": 7}', encoding="utf-8")
+    monkeypatch.setattr(ex, "RECALL_852_PATH", f)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert ("Limit: a gap under 5% cannot be told apart from stock still in the pipeline. "
+            "Planted cuts: 24 items above 5%, 23 found; 7 below 5%, not expected to show.") in text
+
+
+def test_852_recall_file_matches_the_validator_summary_keys():
+    import json, pathlib
+    p = pathlib.Path("dashboard/data/recall_852.json")
+    if not p.exists():
+        pytest.skip("written by corpus.validate --write-852-summary on the validated build")
+    assert set(json.loads(p.read_text(encoding="utf-8"))) == {"items_cut", "above_line", "found", "below_line"}
