@@ -566,3 +566,13 @@ work.
 **Next:** Nothing outstanding for this repo.
 
 ---
+
+## 2026-12-05 — Ruling applied on branch, local only (fix/misleading-figures @ ad1dc66)
+
+**Did:** cc9d241 rule first (short pay as second flag; one-case tolerance). ea4e563 `is_short_pay` flag, fct takes short pay from it, dashboard states the tolerance. ad1dc66 injector: overshipment bumps >= 2 cases; ordered-not-asnd cuts only its own stop from a KeHE multi-stop 856 (172 neighbour losses -> 0). Regenerated locally from canonical orders restored from the 2026-07-03 dump (counts match production corpus exactly); ledger saved at C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205/.
+
+**Correction to the 12-04 causes:** the "40 KeHE orders never written" were also neighbour losses (my ±1 PO pairing check was wrong). The generator writes an 856 for every order.
+
+**Strict recall, regenerated:** SNI 100% (4,656 of 4,656 visible), short pay 100%, ONA 100%, drift 100%, 852 100%, 997 95.3% (225 missed: all acknowledge an 856 removed by a planted missing ASN). Integration 37/37 local; unit 205 passed, 40 skipped.
+
+**Open, not done:** UNFI credit/rebill (19 orders): original + rebill both count, credit excluded — a check limit, not a planting bug; needs ruling. 852 still flags 100/100: every gap is planted ASN removals (89%) + drift (11%). Production needs edi_raw regenerated (truncate + reload), not only a schema build. No production connection; no login ruled.
