@@ -190,6 +190,27 @@ class TestFourWayMatch:
         """)
         assert bad == 0
 
+    def test_a_credited_and_rebilled_order_counts_its_invoice_once(self):
+        """Ruling 2026-12-05: original + credit memo + rebill is invoiced once,
+        so each line's invoiced quantity equals the rebill's."""
+        wrong = _scalar("""
+            with rb as (
+                select i.partner_id, i.po_number, i.sku, sum(i.quantity) q
+                from edi_staging.stg_810_invoices i
+                where not i.is_credit
+                  and i.invoice_number in (select invoice_number from edi_staging.stg_810_invoices
+                                           where not is_credit)
+                  and i.invoice_number not in (select original_invoice_number from edi_staging.stg_810_invoices
+                                               where is_credit and original_invoice_number is not null)
+                  and i.po_number in (select po_number from edi_staging.stg_810_invoices where is_credit)
+                group by 1, 2, 3)
+            select count(*) from rb join edi_marts.int_four_way_match f using (partner_id, po_number, sku)
+            where f.invoiced_qty <> rb.q
+        """)
+        credited = _scalar("select count(distinct po_number) from edi_staging.stg_810_invoices where is_credit")
+        assert credited > 0
+        assert wrong == 0
+
     def test_walmart_uom_normalization(self):
         """Walmart 810 invoices in EA; after normalization matched rows should exist."""
         matched = _scalar("""

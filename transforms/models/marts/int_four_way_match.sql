@@ -51,20 +51,33 @@ asn_agg as (
     group by 1, 2, 3
 ),
 
--- aggregate invoice quantity per (partner_id, po_number, sku); exclude credits
+-- invoices a credit memo cancels
+credited as (
+    select distinct partner_id, original_invoice_number as invoice_number
+    from {{ ref('stg_810_invoices') }}
+    where is_credit and original_invoice_number is not null
+),
+
+-- aggregate invoice quantity per (partner_id, po_number, sku), net of credit
+-- memos (ruling 2026-12-05): an original, its credit and a rebill count once.
+-- Until then credits were dropped and original + rebill counted twice.
 invoice_agg as (
     select
-        partner_id,
-        po_number,
-        sku,
-        sum(quantity)          as invoiced_qty,
-        max(unit_of_measure)   as invoiced_uom,
-        max(invoice_number)    as invoice_number,
+        i.partner_id,
+        i.po_number,
+        i.sku,
+        sum(case when i.is_credit then -i.quantity else i.quantity end) as invoiced_qty,
+        max(i.unit_of_measure) filter (where not i.is_credit)          as invoiced_uom,
+        -- the invoice still standing: not a credit, and not cancelled by one
+        max(i.invoice_number) filter (where not i.is_credit and c.invoice_number is null) as invoice_number,
         -- invoice_amount is per-document; use max (same value repeated per line)
-        max(invoice_amount)    as invoice_amount
-    from {{ ref('stg_810_invoices') }}
-    where not is_credit
+        max(i.invoice_amount) filter (where not i.is_credit and c.invoice_number is null) as invoice_amount
+    from {{ ref('stg_810_invoices') }} i
+    left join credited c
+        on  c.partner_id     = i.partner_id
+        and c.invoice_number = i.invoice_number
     group by 1, 2, 3
+    having bool_or(not i.is_credit)
 ),
 
 -- aggregate payments per (partner_id, invoice_number)
