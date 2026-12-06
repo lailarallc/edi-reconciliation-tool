@@ -282,6 +282,7 @@ Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks ever
 - Quantity checks allow one case per line. Planted shipped-quantity errors are at least two cases, so each is above the tolerance.
 - Credit memos (rule set 2026-12-05): an invoiced quantity is net of credit memos, so an original invoice, its credit and a rebill count once.
 - A missing 997 is never planted on an ASN that another planted error removed: with the ASN gone there is nothing left to show as unacknowledged.
+- 852 cuts (rule set 2026-12-05, before the run it governs): planted per item, since the check is per item. An item is cut at the planting rate, by a size drawn between 2% and 15% of its sell-through, on every 852 line for that item. Cuts above the 5% line count toward recall. Cuts at or below it are expected-invisible and counted separately: a gap under 5% cannot be told apart from stock still in the pipeline. The 5% line is not lowered.
 
 Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
 

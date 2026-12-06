@@ -176,7 +176,10 @@ _PATTERNS = [
             "mapping drift) are the explained part of the gap; the rest is unexplained. An item "
             "is flagged only when the unexplained part exceeds 5% of purchases (ASN-shipped "
             "plus explained), and its dollars are the unexplained part only, since the explained "
-            "part is already counted under Ordered, Not ASN'd."
+            "part is already counted under Ordered, Not ASN'd. Limit: a gap under 5% cannot be "
+            "told apart from stock still in the pipeline, so planted cuts at or under 5% (sizes "
+            "are drawn between 2% and 15% per item) are expected not to surface and are counted "
+            "separately (rule set 2026-12-05)."
         ),
         "why":            (
             "For brands selling through distributors, the 852 is the only visibility into "
