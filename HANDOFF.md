@@ -594,3 +594,11 @@ work.
 **Result:** recall 100% every visible class; 852: 29 items cut, 23 above 5% all found, 6 below expected-invisible; check flags exactly 23 items. Only 852 moved (852 rows 0 -> 23, $451,429). Integration 41/41, unit 242 passed.
 
 **Next:** owner approval of production steps 1-6 (gate numbers in session report); re-count production against edi_all_20261205.dump before step 1. Blog recall section rewritten by Shawn after go-live.
+
+## 2026-12-05 (late night) — Production run: gate missed at step 2, rolled back
+
+**Did:** recount matched backup 30/30. Step 1 renamed edi_raw -> edi_raw_prev; step 2 regenerated edi_raw on production. Raw counts missed the gate (856 69,788 vs 69,601; 997 27,922 vs 27,915; ledger 30,832 vs 30,877). Rolled back in one transaction (dropped only the 6 tables this run loaded; renamed edi_raw_prev back). Production matches the backup again, 30/30. Tunnel closed. No build, no swap, no deploy.
+
+**Cause:** corpus/generator/base.py reads canonical orders ORDER BY po_date only (6,584 of 6,908 distributor and 10,121 of 10,124 Walmart orders share a date); lines and shipments have no ORDER BY. The corpus follows physical row order, which differs between production and a restored copy.
+
+**Next:** owner ruling on a deterministic sort (po_date, order_id; lines and shipments by order_id then key), then regenerate locally, new gate numbers, ask again.
