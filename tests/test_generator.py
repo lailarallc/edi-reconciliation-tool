@@ -482,3 +482,19 @@ def test_removing_an_order_asn_keeps_the_neighbour_stop(seed):
         assert int(ctt.rstrip("~").split("*")[1]) == len(hls)
         st, se = segs.index(next(s for s in segs if s.startswith("ST*"))), segs.index(next(s for s in segs if s.startswith("SE*")))
         assert int(segs[se].split("*")[1]) == se - st + 1
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_no_missing_997_is_planted_on_a_removed_asn(seed):
+    """Ruling 2026-12-05: with its ASN removed there is nothing left to show as
+    unacknowledged, so a missing 997 is never planted on it."""
+    from corpus.generator.injector import Injector, _isa_ctrl
+    from corpus.generator.partners.unfi import UnfiGenerator
+    orders = [_make_order(f"RO-{i:03d}", "unfi", "DIST-UNFI", f"DPO-UNFI-{i:06d}") for i in range(1, 13)]
+    clean = UnfiGenerator().generate(orders, seed=1)
+    before = {int(_isa_ctrl(d)) for d in clean.documents["856"]}
+    res = Injector().inject(clean, rate=0.9, seed=seed)
+    removed = before - {int(_isa_ctrl(d)) for d in res.documents["856"]}
+    for e in res.ledger.entries():
+        if e.discrepancy_class == DiscrepancyClass.MISSING_ACK_997:
+            assert int(e.isa_control_number) - 1 not in removed

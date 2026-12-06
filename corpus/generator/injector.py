@@ -57,6 +57,7 @@ class Injector:
         )
 
         # 3. ordered-not-asnd — remove ALL 856s for a selected 850's PO
+        isas_856_before = {_isa_ctrl(d) for d in docs.get("856", [])}
         docs["850"], docs["856"] = _inject_ordered_not_asnd(
             docs.get("850", []), docs.get("856", []),
             rng, rate, po_price, po_to_856_idxs, ledger, result.partner,
@@ -82,8 +83,11 @@ class Injector:
         )
 
         # 7. 997-missing-ack — drop selected 997 documents
+        # Never on an ASN that step 3 removed: nothing would be left to show
+        # as unacknowledged (ruling 2026-12-05).
+        removed_856 = {int(i) for i in isas_856_before - {_isa_ctrl(d) for d in docs.get("856", [])}}
         docs["997"] = _inject_997_missing_ack(
-            docs.get("997", []), rng, rate, ledger, result.partner,
+            docs.get("997", []), rng, rate, ledger, result.partner, removed_856,
         )
 
         return GenerateResult(partner=result.partner, documents=docs, ledger=ledger)
@@ -267,10 +271,12 @@ def _inject_852_discrepancy(
 
 def _inject_997_missing_ack(
     docs: list[str], rng: random.Random, rate: float, ledger, partner: str,
+    removed_856: set[int] = frozenset(),
 ) -> list[str]:
     out = []
     for doc in docs:
-        if rng.random() < rate * 0.5:
+        # draw first, so skipping a removed ASN's 997 leaves every other draw unchanged
+        if rng.random() < rate * 0.5 and _acked(doc) not in {("SH", i) for i in removed_856}:
             ledger.record(DiscrepancyEntry(
                 partner=partner,
                 doc_type="997",
@@ -290,6 +296,15 @@ def _inject_997_missing_ack(
 # ---------------------------------------------------------------------------
 # X12 string manipulation
 # ---------------------------------------------------------------------------
+
+def _acked(doc: str) -> tuple[str, int] | None:
+    """(functional id, control number) a 997 acknowledges, from its AK1."""
+    for seg in doc.split("\n"):
+        if seg.startswith("AK1*"):
+            f = seg.rstrip("~").split("*")
+            return f[1], int(f[2])
+    return None
+
 
 def _isa_ctrl(doc: str) -> str:
     for seg in doc.split("\n"):
