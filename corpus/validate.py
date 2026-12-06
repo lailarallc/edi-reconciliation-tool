@@ -622,6 +622,7 @@ def _load_doc_index(conn, raw: str) -> dict[tuple[str, int, str], dict]:
             select partner_id, loaded_at, isa_control_number, po_number from {raw}.edi_850_pos_lines
             union select partner_id, loaded_at, isa_control_number, header_po_number from {raw}.edi_856_asn_items
             union select partner_id, loaded_at, isa_control_number, item_po_number from {raw}.edi_856_asn_items
+            union select partner_id, loaded_at, isa_control_number, po_number from {raw}.edi_810_invoice_lines
             union select partner_id, loaded_at, isa_control_number, po_number from {raw}.edi_820_remittance_lines
             union select r.partner_id, r.loaded_at, r.isa_control_number, i.po_number
                   from {raw}.edi_820_remittance_lines r

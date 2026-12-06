@@ -128,6 +128,33 @@ def test_po_classes_found_on_partner_batch_and_po(cls, mart_cls, doc_type):
     assert _found(validate(entries, mart, docs), cls)
 
 
+def test_uom_plant_found_on_its_invoice_po():
+    # 0-case tolerance (2026-12-06): a planted UoM error on an 810 is found by a
+    # uom_mismatch row on the invoice's own PO, in its batch.
+    entries = [_entry("uom-mismatch", partner="walmart", isa="000001054", batch=3, doc_type="810")]
+    docs = {("WALMARTUS", 3, "000001054"): {"pos": {"PO-ART-000600"}, "sku": None}}
+    mart = [_row("uom_mismatch", partner="WALMARTUS", po="PO-ART-000600")]
+    assert _found(validate(entries, mart, docs), "uom-mismatch")
+    other = [_row("uom_mismatch", partner="WALMARTUS", po="PO-ART-000601")]
+    r = validate(entries, other, docs).class_recall["uom-mismatch"]
+    assert r.hits == 0 and r.invisible == 1      # PO resolved, no row: hidden
+
+
+def test_document_index_reads_invoice_pos():
+    from corpus import validate as v
+    seen = []
+    def q(conn, sql):
+        seen.append(sql)
+        return []
+    orig = v._query
+    v._query = q
+    try:
+        v._load_doc_index(None, "edi_raw")
+    finally:
+        v._query = orig
+    assert "isa_control_number, po_number from edi_raw.edi_810_invoice_lines" in seen[0]
+
+
 def test_ordered_not_asnd_found_when_po_is_in_its_batch():
     entries = [_entry("ordered-not-asnd", partner="kehe", isa="000003239", batch=5,
                       doc_type="850", expected="ASN for PO DPO-KEHE-001090")]
