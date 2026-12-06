@@ -13,7 +13,8 @@
 -- rows. A SKU missing from the seed falls back to 12, the generator's default.
 --
 -- Tolerance thresholds are dbt variables so they can be overridden per engagement:
---   tolerance_qty_cases  (default: 1 case)
+--   tolerance_qty_cases  (default: 0 cases since 2026-12-06; documents carry
+--                         whole cases, so a line matches exactly or is flagged)
 --   tolerance_dollar     (default: $5.00)
 --
 -- match_status values:
@@ -29,7 +30,7 @@
 --                         UoM differs from the PO's. uom_leg says which.
 --   qty_mismatch        — ordered vs shipped outside tolerance (no UoM explanation)
 
-{% set qty_tol    = var('tolerance_qty_cases', 1) %}
+{% set qty_tol    = var('tolerance_qty_cases', 0) %}
 {% set dollar_tol = var('tolerance_dollar', 5)    %}
 
 with

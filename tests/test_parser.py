@@ -115,10 +115,11 @@ class TestParse850:
         result = parse_document(docs["850"][0])
 
         line = result.lines[0]
+        # canonical 24 eaches at $8.00 each; CHP-AS-001 packs 12
         assert line.sku == "CHP-AS-001"
-        assert line.quantity == 24.0
+        assert line.quantity == 2.0
         assert line.unit_of_measure == "CA"
-        assert line.unit_price == pytest.approx(8.00)
+        assert line.unit_price == pytest.approx(96.00)
 
     def test_850_isa_control_and_partner_captured(self):
         docs = _walmart_docs()

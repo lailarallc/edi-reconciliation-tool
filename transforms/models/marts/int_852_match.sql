@@ -24,6 +24,10 @@
 -- received and sold them, but no ASN counts them as shipped. unexplained_qty
 -- = delta_qty - explained_qty. An item is flagged only when the unexplained
 -- part exceeds tolerance_852_pct of purchases (ASN-shipped plus explained).
+--
+-- Units (2026-12-06): 852 sell-through is in eaches; 856 and 850 quantities
+-- are in cases. Every quantity is converted to eaches with the SKU's case
+-- pack before it is compared.
 
 with
 
@@ -31,8 +35,10 @@ activity as (
     select
         partner_id,
         sku,
-        sum(quantity) as total_reported_qty
-    from {{ ref('stg_852_activity') }}
+        sum(a.quantity * case when a.unit_of_measure = 'CA' then coalesce(cp.case_pack, 12) else 1 end)
+            as total_reported_qty
+    from {{ ref('stg_852_activity') }} a
+    left join {{ ref('sku_case_packs') }} cp using (sku)
     group by 1, 2
 ),
 
@@ -40,8 +46,10 @@ shipped as (
     select
         partner_id,
         sku,
-        sum(quantity) as total_shipped_qty
-    from {{ ref('stg_856_asns') }}
+        sum(s.quantity * case when s.unit_of_measure = 'CA' then coalesce(cp.case_pack, 12) else 1 end)
+            as total_shipped_qty
+    from {{ ref('stg_856_asns') }} s
+    left join {{ ref('sku_case_packs') }} cp using (sku)
     group by 1, 2
 ),
 
@@ -49,9 +57,11 @@ explained as (
     select
         partner_id,
         sku,
-        sum(ordered_qty) as explained_qty
-    from {{ ref('int_four_way_match') }}
-    where match_status = 'ordered_not_asnd'
+        sum(f.ordered_qty * case when f.po_uom = 'CA' then coalesce(cp.case_pack, 12) else 1 end)
+            as explained_qty
+    from {{ ref('int_four_way_match') }} f
+    left join {{ ref('sku_case_packs') }} cp using (sku)
+    where f.match_status = 'ordered_not_asnd'
     group by 1, 2
 )
 

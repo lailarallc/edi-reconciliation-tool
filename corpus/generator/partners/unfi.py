@@ -13,7 +13,7 @@ import random
 from corpus.generator import GenerateResult
 from corpus.generator.base import CanonicalOrder, CanonicalShipment
 from corpus.generator.ledger import DiscrepancyLedger
-from corpus.generator.x12_utils import add_days, make_doc, x12_date_long
+from corpus.generator.x12_utils import add_days, case_price, make_doc, to_cases, x12_date_long
 
 _UNFI = "UNFI"
 _CIN = "CINDERHAVEN"
@@ -118,9 +118,9 @@ def _make_850(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int) -> str:
         "CUR*BY*USD~",
     ]
     for i, line in enumerate(order.lines, 1):
-        body.append(f"PO1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"PO1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
         # SLN promo allowance: 5% off each line
-        promo = round(line.unit_price * _PROMO_PCT, 4)
+        promo = round(case_price(line.unit_price, line.sku) * _PROMO_PCT, 4)
         body.append(f"SLN*{i}**A*-{promo:.4f}*PE*TD*PROMO-ALLOW~")
     body.append(f"CTT*{len(order.lines)}~")
     return make_doc(_UNFI, _CIN, "PO", isa_ctrl, gs_ctrl, 1, "850", body, order.po_date)
@@ -139,7 +139,9 @@ def _make_856(order: CanonicalOrder, ship: CanonicalShipment,
     ]
     hl = 3
     for i, line in enumerate(order.lines, 1):
-        qty = _distribute(ship.units_shipped, line.units_ordered, order.total_units)
+        qty = to_cases(_distribute(ship.units_shipped, line.units_ordered, order.total_units), line.sku)
+        if qty == 0:
+            continue
         body += [
             f"HL*{hl}*2*I~",
             f"LIN*{i}*IN*{line.sku}~",
@@ -160,7 +162,7 @@ def _make_810(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int,
     for i, line in enumerate(order.lines, 1):
         line_total = line.units_ordered * line.unit_price
         total += line_total
-        body.append(f"IT1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"IT1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
     body.append(f"TDS*{int(round(total * 100))}~")
     return make_doc(_CIN, _UNFI, "IN", isa_ctrl, gs_ctrl, 1, "810", body, inv_date)
 
@@ -175,7 +177,7 @@ def _make_810_credit(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int,
         f"REF*IV*{orig_inv_num}~",
     ]
     for i, line in enumerate(order.lines, 1):
-        body.append(f"IT1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"IT1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
     body.append(f"TDS*-{int(round(total * 100))}~")
     return make_doc(_CIN, _UNFI, "IN", isa_ctrl, gs_ctrl, 1, "810", body, inv_date)
 
@@ -211,7 +213,7 @@ def _make_852(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int,
         )
         body += [
             f"LIN*{i}*IN*{line.sku}~",
-            f"ZA*S*{sell_qty}*CA~",
+            f"ZA*S*{sell_qty}*EA~",
             f"DTM*007*{x12_date_long(week_start)}~",
             f"DTM*008*{x12_date_long(week_end)}~",
         ]

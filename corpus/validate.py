@@ -66,13 +66,14 @@ EXPECTED_SURFACE: dict[str, SurfaceRule] = {
         acceptable=frozenset({"ordered_not_asnd", "qty_mismatch"}),
     ),
 
-    # Walmart UoM: +1 each on 810 IT1.  1/case_pack of a case is well
-    # within the 1-case tolerance.  The mart's uom_mismatch check tests both
-    # the 856 and (since 2026-12-04) the 810 leg, but a sub-case error passes
-    # silently on either.  Every injection produces zero mart rows.  Explicitly
-    # mapped as no-surface.
+    # Walmart UoM: +1 each on 810 IT1, 1/case_pack of a case.  Under the
+    # 0-case tolerance (2026-12-06) the 810 leg flags it as uom_mismatch;
+    # under the old one-case tolerance it passed silently.  An earlier status
+    # on its PO (no ASN, no invoice) can still hide it, so a PO-resolved entry
+    # with no uom_mismatch row is counted invisible, as for SNI; the report
+    # shows found and invisible separately at each tolerance.
     "uom-mismatch": SurfaceRule(
-        acceptable=frozenset(),
+        acceptable=frozenset({"uom_mismatch"}),
         may_be_invisible=True,
     ),
 

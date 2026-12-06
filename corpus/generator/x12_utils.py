@@ -105,3 +105,20 @@ CASE_PACK: dict[str, int] = {
 }
 
 _DEFAULT_CASE_PACK = 12
+
+
+# Units (2026-12-06): canonical quantities are eaches, priced per each. The
+# documents carry cases, at a price per case. Every canonical order line
+# divides into whole cases; shipped eaches are rounded to the nearest case.
+
+def case_pack(sku: str) -> int:
+    return CASE_PACK.get(sku, _DEFAULT_CASE_PACK)
+
+
+def to_cases(eaches: int, sku: str) -> int:
+    """Eaches to whole cases, rounded half up."""
+    return int(eaches / case_pack(sku) + 0.5)
+
+
+def case_price(each_price: float, sku: str) -> float:
+    return round(each_price * case_pack(sku), 2)

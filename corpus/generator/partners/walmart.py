@@ -1,7 +1,8 @@
 """Walmart direct-to-retailer X12 corpus generator.
 
 Structural quirks:
-- 850 PO lines in cases (CA); 810 invoice lines in eaches (EA) — UoM structural difference
+- 850 PO and 856 lines in cases (CA); 810 invoice lines in eaches (EA) at the
+  each price — UoM structural difference. Canonical quantities are eaches.
 - First order's shipment is split into two 856 ASNs (60 / 40 partial shipment)
 - 997 ACKs arrive within 24 hours of the inbound document
 """
@@ -13,10 +14,10 @@ from corpus.generator import GenerateResult
 from corpus.generator.base import CanonicalOrder, CanonicalShipment
 from corpus.generator.ledger import DiscrepancyLedger
 from corpus.generator.x12_utils import (
-    CASE_PACK,
-    _DEFAULT_CASE_PACK,
     add_days,
+    case_price,
     make_doc,
+    to_cases,
     x12_date_long,
 )
 
@@ -108,7 +109,7 @@ def _make_850(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int) -> str:
         "CUR*BY*USD~",
     ]
     for i, line in enumerate(order.lines, 1):
-        body.append(f"PO1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"PO1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
     body.append(f"CTT*{len(order.lines)}~")
     return make_doc(_WMT, _CIN, "PO", isa_ctrl, gs_ctrl, 1, "850", body, order.po_date)
 
@@ -133,11 +134,15 @@ def _make_856(
     ]
     hl = 3
     for i, line in enumerate(order.lines, 1):
-        line_qty = _distribute(total_qty, line.units_ordered, order.total_units)
+        # shipped eaches spread over the lines, stated in whole cases; a line
+        # that rounds to no case is not on this ASN
+        cases = to_cases(_distribute(total_qty, line.units_ordered, order.total_units), line.sku)
+        if cases == 0:
+            continue
         body += [
             f"HL*{hl}*2*I~",
             f"LIN*{i}*IN*{line.sku}~",
-            f"SN1**{line_qty}*CA~",
+            f"SN1**{cases}*CA~",
         ]
         hl += 1
     body.append(f"CTT*{hl - 1}~")
@@ -157,12 +162,9 @@ def _make_810_eaches(
         "CUR*SE*USD~",
     ]
     for i, line in enumerate(order.lines, 1):
-        cp = CASE_PACK.get(line.sku, _DEFAULT_CASE_PACK)
-        qty_ea = line.units_ordered * cp
-        price_ea = line.unit_price / cp
-        line_total = qty_ea * price_ea
-        total += line_total
-        body.append(f"IT1*{i}*{qty_ea}*EA*{price_ea:.4f}**IN*{line.sku}~")
+        # canonical eaches at the canonical each price
+        total += line.units_ordered * line.unit_price
+        body.append(f"IT1*{i}*{line.units_ordered}*EA*{line.unit_price:.2f}**IN*{line.sku}~")
     body.append(f"TDS*{int(round(total * 100))}~")
     return make_doc(_CIN, _WMT, "IN", isa_ctrl, gs_ctrl, 1, "810", body, inv_date)
 

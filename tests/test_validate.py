@@ -58,10 +58,11 @@ class TestExpectedSurfaceMapComplete:
         }
         assert set(EXPECTED_SURFACE.keys()) == expected_classes
 
-    def test_uom_mismatch_explicitly_invisible(self):
+    def test_uom_mismatch_surfaces_as_uom_mismatch_or_is_counted_invisible(self):
+        # 0-case tolerance (2026-12-06): the 810 leg flags one each over.
         rule = EXPECTED_SURFACE["uom-mismatch"]
+        assert rule.acceptable == frozenset({"uom_mismatch"})
         assert rule.may_be_invisible is True
-        assert len(rule.acceptable) == 0
 
 
 class TestUnmappedClassHardError:

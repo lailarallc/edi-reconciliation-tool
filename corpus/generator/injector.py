@@ -15,10 +15,14 @@ from copy import deepcopy
 
 from corpus.generator import GenerateResult
 from corpus.generator.ledger import DiscrepancyClass, DiscrepancyEntry
+from corpus.generator.x12_utils import case_pack
 
-# The matching engine's quantity tolerance (dbt var tolerance_qty_cases, default 1).
-# A planted shipped-quantity error must exceed it, or it is invisible by design.
-_QTY_TOLERANCE_CASES = 1
+# The matching engine's quantity tolerance (dbt var tolerance_qty_cases,
+# default 0 since 2026-12-06). A planted shipped-quantity error must exceed it.
+_QTY_TOLERANCE_CASES = 0
+# A planted overshipment is drawn in eaches as before 2026-12-06 (at least two
+# eaches, up to a fifth of the line), then rounded up to whole cases.
+_PLANT_MIN_EACHES = 2
 
 
 class Injector:
@@ -444,17 +448,24 @@ def _total_po1_qty(doc: str) -> int:
 def _bump_sn1(doc: str, rng: random.Random) -> tuple[str, int]:
     """Increase the first SN1 quantity above the quantity tolerance. Returns (doc, delta).
 
-    The bump is at least _QTY_TOLERANCE_CASES + 1 cases (all generated SN1s are
-    in cases), so the planted error is visible to the matching engine.
+    SN1 quantities are whole cases. The size is drawn in eaches (at least
+    _PLANT_MIN_EACHES, up to a fifth of the line's eaches) and rounded up to
+    whole cases, so the bump is at least one case: above the 0-case tolerance.
     """
     lines = doc.split("\n")
+    sku = None
     for i, seg in enumerate(lines):
-        if seg.startswith("SN1*"):
+        if seg.startswith("LIN*"):
+            sku = seg.rstrip("~").split("*")[3]
+        elif seg.startswith("SN1*"):
             f = seg.rstrip("~").split("*")
             try:
                 orig = int(f[2])
-                low = _QTY_TOLERANCE_CASES + 1
-                delta = rng.randint(low, max(low, orig // 5))
+                cp = case_pack(sku) if sku else 12
+                low = _PLANT_MIN_EACHES
+                delta_ea = rng.randint(low, max(low, orig * cp // 5))
+                delta = -(-delta_ea // cp)
+                assert delta > _QTY_TOLERANCE_CASES
                 f[2] = str(orig + delta)
                 lines[i] = "*".join(f) + "~"
                 return "\n".join(lines), delta

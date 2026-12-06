@@ -450,14 +450,64 @@ def _kehe_orders(n=8):
 
 
 @pytest.mark.parametrize("seed", range(20))
-def test_planted_overshipment_is_above_the_one_case_tolerance(seed):
-    """Every planted shipped-not-invoiced bump is at least two cases (tolerance is one)."""
+def test_planted_overshipment_is_at_least_one_whole_case(seed):
+    """Every planted overshipment is a whole number of cases, at least one (tolerance is 0)."""
     from corpus.generator.injector import Injector
     from corpus.generator.partners.kehe import KeheGenerator
     res = Injector().inject(KeheGenerator().generate(_kehe_orders(), seed=1), rate=0.5, seed=seed)
-    for e in res.ledger.entries():
-        if e.discrepancy_class == DiscrepancyClass.SHIPPED_NOT_INVOICED:
-            assert int(e.actual_value) - int(e.expected_value) >= 2
+    bumps = [int(e.actual_value) - int(e.expected_value) for e in res.ledger.entries()
+             if e.discrepancy_class == DiscrepancyClass.SHIPPED_NOT_INVOICED]
+    assert all(b >= 1 for b in bumps)
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_overshipment_size_is_the_old_eaches_draw_rounded_up_to_cases(seed):
+    """Same draw as before 2026-12-06 (2 eaches up to a fifth of the line), in
+    eaches, then rounded up to whole cases."""
+    import random
+    from corpus.generator.injector import _bump_sn1
+    doc = "LIN*1*IN*CHP-DG-003~\nSN1**6*CA~"          # 6 cases of 24 = 144 eaches
+    _, delta = _bump_sn1(doc, random.Random(seed))
+    old_draw = random.Random(seed).randint(2, 144 // 5)
+    assert delta == -(-old_draw // 24)
+
+
+def _true_case_orders():
+    # canonical eaches at each prices; CHP-AS-001 packs 12, CHP-DG-003 packs 24
+    return [_make_order(f"RO-{i:03d}", "x", "X", f"PO-{i:06d}",
+                        skus=[("CHP-AS-001", 72, 4.50), ("CHP-DG-003", 48, 2.75)], units_shipped=120)
+            for i in range(1, 5)]
+
+
+def _segs(doc, tag):
+    return [s.strip().rstrip("~").split("*") for s in doc.split("~") if s.strip().startswith(tag + "*")]
+
+
+@pytest.mark.parametrize("partner", ["walmart", "unfi", "kehe"])
+def test_documents_carry_true_cases(partner):
+    """850 and 856 in whole cases at a case price; line dollars unchanged;
+    distributor 810s in cases, the retailer's 810 in eaches at the each price;
+    852 in eaches."""
+    from corpus.generator.__main__ import _get_partner_generator
+    res = _get_partner_generator(partner).generate(_true_case_orders(), seed=1)
+    po1 = _segs(res.documents["850"][0], "PO1")
+    assert [(p[2], p[3], p[4]) for p in po1] == [("6", "CA", "54.00"), ("2", "CA", "66.00")]
+    assert 6 * 54.00 + 2 * 66.00 == 72 * 4.50 + 48 * 2.75
+    for doc in res.documents["856"]:
+        for s in _segs(doc, "SN1"):
+            assert s[3] == "CA" and int(s[2]) >= 1
+    it1 = _segs(res.documents["810"][0], "IT1")
+    if partner == "walmart":
+        assert [(p[2], p[3], p[4]) for p in it1] == [("72", "EA", "4.50"), ("48", "EA", "2.75")]
+    else:
+        assert [(p[2], p[3], p[4]) for p in it1] == [("6", "CA", "54.00"), ("2", "CA", "66.00")]
+    for doc in res.documents.get("852", []):
+        assert all(s[3] == "EA" for s in _segs(doc, "ZA"))
+
+
+def test_to_cases_rounds_half_up():
+    from corpus.generator.x12_utils import to_cases
+    assert [to_cases(e, "CHP-AS-001") for e in (0, 5, 6, 17, 18, 24)] == [0, 0, 1, 1, 2, 2]
 
 
 @pytest.mark.parametrize("seed", range(20))

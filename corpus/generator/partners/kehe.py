@@ -13,7 +13,7 @@ import random
 from corpus.generator import GenerateResult
 from corpus.generator.base import CanonicalOrder, CanonicalShipment
 from corpus.generator.ledger import DiscrepancyLedger
-from corpus.generator.x12_utils import add_days, make_doc, x12_date_long
+from corpus.generator.x12_utils import add_days, case_price, make_doc, to_cases, x12_date_long
 
 _KEHE = "KEHE"
 _CIN = "CINDERHAVEN"
@@ -127,7 +127,7 @@ def _make_850(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int) -> str:
         "CUR*BY*USD~",
     ]
     for i, line in enumerate(order.lines, 1):
-        body.append(f"PO1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"PO1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
     body.append(f"CTT*{len(order.lines)}~")
     return make_doc(_KEHE, _CIN, "PO", isa_ctrl, gs_ctrl, 1, "850", body, order.po_date)
 
@@ -145,7 +145,9 @@ def _make_856_single(order: CanonicalOrder, ship: CanonicalShipment,
     ]
     hl = 3
     for i, line in enumerate(order.lines, 1):
-        qty = _distribute(ship.units_shipped, line.units_ordered, order.total_units)
+        qty = to_cases(_distribute(ship.units_shipped, line.units_ordered, order.total_units), line.sku)
+        if qty == 0:
+            continue
         body += [f"HL*{hl}*2*I~", f"LIN*{i}*IN*{line.sku}~", f"SN1**{qty}*CA~"]
         hl += 1
     body.append(f"CTT*{hl - 1}~")
@@ -170,7 +172,9 @@ def _make_856_multi(
     ]
     hl = 3
     for i, line in enumerate(order1.lines, 1):
-        qty = _distribute(ship1.units_shipped, line.units_ordered, order1.total_units)
+        qty = to_cases(_distribute(ship1.units_shipped, line.units_ordered, order1.total_units), line.sku)
+        if qty == 0:
+            continue
         body += [f"HL*{hl}*2*I~", f"LIN*{i}*IN*{line.sku}~", f"SN1**{qty}*CA~"]
         hl += 1
     # Stop 2
@@ -179,7 +183,9 @@ def _make_856_multi(
     body.append(f"PRF*{order2.po_number}~")
     hl += 1
     for i, line in enumerate(order2.lines, 1):
-        qty = _distribute(ship2.units_shipped, line.units_ordered, order2.total_units)
+        qty = to_cases(_distribute(ship2.units_shipped, line.units_ordered, order2.total_units), line.sku)
+        if qty == 0:
+            continue
         body += [f"HL*{hl}*{stop2_parent}*I~", f"LIN*{i}*IN*{line.sku}~", f"SN1**{qty}*CA~"]
         hl += 1
     body.append(f"CTT*{hl - 1}~")
@@ -197,7 +203,7 @@ def _make_810(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int,
     for i, line in enumerate(order.lines, 1):
         line_total = line.units_ordered * line.unit_price
         total += line_total
-        body.append(f"IT1*{i}*{line.units_ordered}*CA*{line.unit_price:.2f}**IN*{line.sku}~")
+        body.append(f"IT1*{i}*{to_cases(line.units_ordered, line.sku)}*CA*{case_price(line.unit_price, line.sku):.2f}**IN*{line.sku}~")
     body.append(f"TDS*{int(round(total * 100))}~")
     return make_doc(_CIN, _KEHE, "IN", isa_ctrl, gs_ctrl, 1, "810", body, inv_date)
 
@@ -227,7 +233,7 @@ def _make_852(order: CanonicalOrder, isa_ctrl: int, gs_ctrl: int,
         qty = _distribute(shipped, line.units_ordered, order.total_units)
         body += [
             f"LIN*{i}*IN*{line.sku}~",
-            f"ZA*S*{qty}*CA~",
+            f"ZA*S*{qty}*EA~",
             f"DTM*007*{x12_date_long(week_start)}~",
             f"DTM*008*{x12_date_long(week_end)}~",
         ]

@@ -45,10 +45,15 @@ latest_payment as (
     group by partner_id, rmr_invoice_number
 ),
 
+-- Price per each: the 852 gap is in eaches (2026-12-06), and 810 prices are
+-- per case on case lines.
 avg_invoice_price as (
-    select partner_id, sku, avg(unit_price) as avg_price
-    from {{ ref('stg_810_invoices') }}
-    group by partner_id, sku
+    select i.partner_id, i.sku,
+           avg(i.unit_price / case when i.unit_of_measure = 'CA' then coalesce(cp.case_pack, 12) else 1 end)
+               as avg_price
+    from {{ ref('stg_810_invoices') }} i
+    left join {{ ref('sku_case_packs') }} cp using (sku)
+    group by i.partner_id, i.sku
 ),
 
 -- ---------------------------------------------------------------------------
