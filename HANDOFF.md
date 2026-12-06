@@ -586,3 +586,11 @@ work.
 **Result:** strict recall 100% for SNI, short pay, ONA, drift, 997; UoM n/a; 852 0% of 2,090 — 852 flags 0 of 100 items: planted 852 cuts are 0.4–2.5% of purchases per item, all under the 5% line. Needs ruling. Integration 41/41 local; unit 226 passed, 44 skipped.
 
 **Next:** owner ruling on 852 plant size, then production plan (gate numbers in session report), re-check backup row counts before step 1.
+
+## 2026-12-05 (night) — 852 plant ruling applied, local only (fix/misleading-figures @ 32e8d63)
+
+**Did:** 2bd7ba4 rule first. 3ef80e2 852 cuts per item, 2-15%, old draws kept (non-852 ledger and raw tables identical). 11136c4 validator: item-matched, <=5% expected-invisible, summarize_852. 0983d67 card states the pipeline limit + counts. 32e8d63 batch fix for multi-line 852 + dashboard/data/recall_852.json. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205c/.
+
+**Result:** recall 100% every visible class; 852: 29 items cut, 23 above 5% all found, 6 below expected-invisible; check flags exactly 23 items. Only 852 moved (852 rows 0 -> 23, $451,429). Integration 41/41, unit 242 passed.
+
+**Next:** owner approval of production steps 1-6 (gate numbers in session report); re-count production against edi_all_20261205.dump before step 1. Blog recall section rewritten by Shawn after go-live.
