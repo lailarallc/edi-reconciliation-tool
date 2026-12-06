@@ -168,3 +168,38 @@ def test_each_997_is_numbered_one_above_the_document_it_acknowledges(module, cls
         isa = int(next(s for s in doc.split("\n") if s.startswith("ISA*")).rstrip("~").split("*")[13])
         ak1 = int(next(s for s in doc.split("\n") if s.startswith("AK1*")).rstrip("~").split("*")[2])
         assert ak1 == isa - 1
+
+
+# --- 852 cuts per item (ruling 2026-12-05) -----------------------------------
+
+def _cut(sku, pct, isa="000003014"):
+    e = _entry("852-discrepancy", partner="kehe", isa=isa, doc_type="852")
+    e["field_path"] = f"ZA.quantity_sold[sku={sku};item_cut_pct={pct:.4f}]"
+    return e
+
+
+def test_852_cut_names_its_item_not_line_one():
+    docs = {("KEHE", 0, "000003014"): {"pos": set(), "sku": "CHP-AS-001"}}
+    mart = [_row("852_discrepancy", partner="KEHE", sku="CHP-PS-009")]
+    assert _found(validate([_cut("CHP-PS-009", 0.09)], mart, docs), "852-discrepancy")
+    assert not _found(validate([_cut("CHP-AS-002", 0.09)], mart, docs), "852-discrepancy")
+
+
+def test_852_cut_above_the_line_not_flagged_is_a_miss():
+    r = validate([_cut("CHP-PS-009", 0.0501)], [], {})
+    assert r.class_recall["852-discrepancy"].misses == 1 and not r.passed
+
+
+def test_852_cut_at_or_below_the_line_is_expected_invisible():
+    for pct in (0.02, 0.05):
+        r = validate([_cut("CHP-PS-009", pct)], [], {})
+        cr = r.class_recall["852-discrepancy"]
+        assert cr.invisible == 1 and cr.misses == 0 and r.passed
+
+
+def test_852_item_summary_counts_items_not_lines():
+    from corpus.validate import summarize_852
+    entries = [_cut("A", 0.09), _cut("A", 0.09, isa="000003020"), _cut("B", 0.03), _cut("C", 0.12)]
+    mart = [_row("852_discrepancy", partner="KEHE", sku="A")]
+    s = summarize_852(entries, validate(entries, mart, {}))
+    assert s == {"items_cut": 3, "above_line": 2, "found": 1, "below_line": 1}

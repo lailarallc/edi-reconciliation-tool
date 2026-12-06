@@ -83,7 +83,9 @@ EXPECTED_SURFACE: dict[str, SurfaceRule] = {
         acceptable=frozenset({"ordered_not_asnd", "qty_mismatch"}),
     ),
 
-    # 852 sell-through gap: _reduce_za cuts ZA qty → int_852_match detects.
+    # 852 sell-through gap: an item's 852 lines are cut by one size in 2-15%
+    # (ruling 2026-12-05). Cuts at or under the 5% line are expected-invisible
+    # (handled in validate(); a sub-5% gap reads as pipeline stock).
     "852-discrepancy": SurfaceRule(
         acceptable=frozenset({"852_discrepancy"}),
     ),
@@ -378,8 +380,10 @@ def validate(
             if (pid, batch, int(isa) - 1) in acks_missing:
                 found = set(rule.acceptable)
         elif disc_class == "852-discrepancy":
-            if doc["sku"]:
-                found = by_sku.get((pid, doc["sku"]), set()) & rule.acceptable
+            cut_sku, cut_pct = _852_cut(entry)
+            sku = cut_sku or doc["sku"]
+            if sku:
+                found = by_sku.get((pid, sku), set()) & rule.acceptable
         else:
             if disc_class == "ordered-not-asnd":
                 single = _parse_po_from_expected(entry.get("expected_value", ""))
@@ -392,6 +396,10 @@ def validate(
 
         first_po = min(pos) if pos else None
         if rule.may_be_invisible and not rule.acceptable:
+            cr.invisible += 1
+            ok, invisible = True, True
+        elif disc_class == "852-discrepancy" and (_852_cut(entry)[1] or 1.0) <= _852_LINE:
+            # under the 5% line: cannot be told from pipeline stock, by design
             cr.invisible += 1
             ok, invisible = True, True
         elif found:
@@ -486,6 +494,32 @@ def format_report(vr: ValidationResult) -> str:
 # ---------------------------------------------------------------------------
 # DB helpers (used by CLI entry point only)
 # ---------------------------------------------------------------------------
+
+_852_LINE = 0.05  # int_852_match's tolerance_852_pct default
+_852_CUT = re.compile(r"sku=([^;\]]+);item_cut_pct=([0-9.]+)")
+
+
+def _852_cut(entry) -> tuple[str | None, float | None]:
+    """(sku, planted share) from an 852 entry's field path, if it names them."""
+    m = _852_CUT.search(entry.get("field_path", ""))
+    return (m.group(1), float(m.group(2))) if m else (None, None)
+
+
+def summarize_852(ledger_entries, result) -> dict[str, int]:
+    """Planted 852 cuts counted by item (the check's grain), not by line."""
+    items: dict[tuple, dict] = {}
+    for e, r in zip(ledger_entries, result.entry_results):
+        if e["discrepancy_class"] != "852-discrepancy":
+            continue
+        sku, pct = _852_cut(e)
+        if sku is None:
+            continue
+        it = items.setdefault((e["partner"], sku), {"pct": pct, "found": False})
+        it["found"] |= bool(r.found_mart_classes)
+    above = [i for i in items.values() if i["pct"] > _852_LINE]
+    return {"items_cut": len(items), "above_line": len(above),
+            "found": sum(i["found"] for i in above), "below_line": len(items) - len(above)}
+
 
 def _connect(db_url: str):
     import psycopg2
@@ -652,6 +686,8 @@ def main() -> int:
                         help="Schema holding fct_exceptions and int_* models (default: edi_marts)")
     parser.add_argument("--staging-schema", default="edi_staging",
                         help="Schema holding stg_* models (default: edi_staging)")
+    parser.add_argument("--write-852-summary", default="",
+                        help="Write the 852 item counts (for the dashboard card) as JSON here")
     parser.add_argument("--raw-schema", default="edi_raw",
                         help="Schema holding the raw EDI tables (default: edi_raw)")
     args = parser.parse_args()
@@ -696,6 +732,13 @@ def main() -> int:
     new = validate(ledger, strict_rows, doc_index)
     print(format_report(new))
     print(format_side_by_side(old, new))
+    s852 = summarize_852(ledger, new)
+    print(f"852 cuts by item: {s852}")
+    if args.write_852_summary:
+        import json
+        with open(args.write_852_summary, "w", encoding="utf-8") as fh:
+            json.dump(s852, fh, indent=2)
+            fh.write("\n")
     return 0 if new.passed else 1
 
 
