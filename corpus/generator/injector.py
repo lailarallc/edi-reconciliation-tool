@@ -16,6 +16,10 @@ from copy import deepcopy
 from corpus.generator import GenerateResult
 from corpus.generator.ledger import DiscrepancyClass, DiscrepancyEntry
 
+# The matching engine's quantity tolerance (dbt var tolerance_qty_cases, default 1).
+# A planted shipped-quantity error must exceed it, or it is invisible by design.
+_QTY_TOLERANCE_CASES = 1
+
 
 class Injector:
     def inject(
@@ -39,7 +43,7 @@ class Injector:
 
         # Build lookup tables needed across injection types
         po_price = _build_po_price_index(docs.get("850", []))
-        po_to_856_idxs = _build_po_to_doc_indices(docs.get("856", []), _po_from_856)
+        po_to_856_idxs = _build_po_to_doc_indices(docs.get("856", []), _pos_from_856)
 
         # 1. shipped-not-invoiced — increase SN1 qty in selected 856s
         docs["856"] = _inject_shipped_not_invoiced(
@@ -148,6 +152,7 @@ def _inject_ordered_not_asnd(
     injected_isas: set[str],
 ) -> tuple[list[str], list[str]]:
     removal_idxs: set[int] = set()
+    stops_removed: dict[int, list[str]] = {}  # multi-stop 856 index -> POs whose stop is cut
     for doc_850 in docs_850:
         if rng.random() < rate * 0.5:  # lower rate — removes whole documents
             po = _po_from_850(doc_850)
@@ -157,10 +162,15 @@ def _inject_ordered_not_asnd(
             # Skip if any of this PO's 856s were already injected
             if any(_isa_ctrl(docs_856[i]) in injected_isas for i in idxs if i not in removal_idxs):
                 continue
-            # Remove ALL 856s for this PO (fixes Walmart two-856 split)
+            # Remove this PO's shipment from ALL its 856s (fixes Walmart two-856
+            # split). A multi-stop 856 (KeHE) also carries a neighbouring order:
+            # cut only this PO's stop, so the neighbour keeps its ASN.
             for idx in idxs:
                 injected_isas.add(_isa_ctrl(docs_856[idx]))
-                removal_idxs.add(idx)
+                if len(_pos_from_856(docs_856[idx])) > 1:
+                    stops_removed.setdefault(idx, []).append(po)
+                else:
+                    removal_idxs.add(idx)
             ordered_qty = _total_po1_qty(doc_850)
             unit_price = po_price.get(po, 100.0)
             ledger.record(DiscrepancyEntry(
@@ -173,6 +183,11 @@ def _inject_ordered_not_asnd(
                 discrepancy_class=DiscrepancyClass.ORDERED_NOT_ASND,
                 dollar_impact=round(ordered_qty * unit_price, 2),
             ))
+    for idx, pos in stops_removed.items():
+        for po in pos:
+            docs_856[idx] = _remove_po_stop(docs_856[idx], po)
+        if not _pos_from_856(docs_856[idx]):
+            removal_idxs.add(idx)
     new_856 = [doc for i, doc in enumerate(docs_856) if i not in removal_idxs]
     return docs_850, new_856
 
@@ -298,6 +313,47 @@ def _po_from_856(doc: str) -> str:
     return ""
 
 
+def _pos_from_856(doc: str) -> list[str]:
+    """Every PO an 856 ships (one PRF per order-level HL loop)."""
+    return [seg.rstrip("~").split("*")[1] for seg in doc.split("\n") if seg.startswith("PRF*")]
+
+
+def _remove_po_stop(doc: str, po: str) -> str:
+    """Cut one order's stop (its O-level HL loop and items) from a multi-stop 856.
+
+    Renumbers the remaining HL segments and their parents, and recounts CTT and SE.
+    """
+    segs = doc.split("\n")
+    prf = segs.index(f"PRF*{po}~")
+    start = prf - 1
+    assert segs[start].startswith("HL*") and segs[start].rstrip("~").split("*")[3] == "O"
+    end = prf + 1
+    while end < len(segs) and not (
+        segs[end].startswith("CTT*") or segs[end].startswith("SE*")
+        or (segs[end].startswith("HL*") and segs[end].rstrip("~").split("*")[3] == "O")
+    ):
+        end += 1
+    segs = segs[:start] + segs[end:]
+    new_id: dict[str, str] = {}
+    n = 0
+    for i, seg in enumerate(segs):
+        if seg.startswith("HL*"):
+            f = seg.rstrip("~").split("*")
+            n += 1
+            new_id[f[1]] = str(n)
+            f[1] = str(n)
+            f[2] = new_id.get(f[2], f[2]) if f[2] else ""
+            segs[i] = "*".join(f) + "~"
+        elif seg.startswith("CTT*"):
+            segs[i] = f"CTT*{n}~"
+    st = next(i for i, s_ in enumerate(segs) if s_.startswith("ST*"))
+    se = next(i for i, s_ in enumerate(segs) if s_.startswith("SE*"))
+    f = segs[se].rstrip("~").split("*")
+    f[1] = str(se - st + 1)
+    segs[se] = "*".join(f) + "~"
+    return "\n".join(segs)
+
+
 def _build_po_price_index(docs_850: list[str]) -> dict[str, float]:
     """po_number → unit_price of the first PO1 line."""
     index: dict[str, float] = {}
@@ -316,11 +372,10 @@ def _build_po_price_index(docs_850: list[str]) -> dict[str, float]:
 
 
 def _build_po_to_doc_indices(docs: list[str], key_fn) -> dict[str, list[int]]:
-    """Map key_fn(doc) → ALL indices in docs list for that key."""
+    """Map each key in key_fn(doc) → ALL indices in docs list carrying that key."""
     index: dict[str, list[int]] = {}
     for i, doc in enumerate(docs):
-        k = key_fn(doc)
-        if k:
+        for k in key_fn(doc):
             index.setdefault(k, []).append(i)
     return index
 
@@ -338,14 +393,19 @@ def _total_po1_qty(doc: str) -> int:
 
 
 def _bump_sn1(doc: str, rng: random.Random) -> tuple[str, int]:
-    """Increase the first SN1 quantity by 1–5 cases. Returns (doc, delta)."""
+    """Increase the first SN1 quantity above the quantity tolerance. Returns (doc, delta).
+
+    The bump is at least _QTY_TOLERANCE_CASES + 1 cases (all generated SN1s are
+    in cases), so the planted error is visible to the matching engine.
+    """
     lines = doc.split("\n")
     for i, seg in enumerate(lines):
         if seg.startswith("SN1*"):
             f = seg.rstrip("~").split("*")
             try:
                 orig = int(f[2])
-                delta = rng.randint(1, max(1, orig // 5))
+                low = _QTY_TOLERANCE_CASES + 1
+                delta = rng.randint(low, max(low, orig // 5))
                 f[2] = str(orig + delta)
                 lines[i] = "*".join(f) + "~"
                 return "\n".join(lines), delta

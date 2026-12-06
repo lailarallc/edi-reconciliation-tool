@@ -439,3 +439,46 @@ class TestInjector:
         injected = Injector().inject(result, rate=1.0, seed=42)
         # 856 count may decrease (ordered-not-asnd removes some) but not increase
         assert len(injected.documents["856"]) <= original_856
+
+
+# --- 2026-12-05 ruling: planted errors above tolerance; no neighbour damage ---
+
+def _kehe_orders(n=8):
+    return [_make_order(f"RO-{i:03d}", "kehe", "DIST-KEHE", f"DPO-KEHE-{i:06d}",
+                        skus=[("CHP-AS-001", 72, 8.0), ("CHP-AS-002", 48, 7.0)], units_shipped=120)
+            for i in range(1, n + 1)]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_planted_overshipment_is_above_the_one_case_tolerance(seed):
+    """Every planted shipped-not-invoiced bump is at least two cases (tolerance is one)."""
+    from corpus.generator.injector import Injector
+    from corpus.generator.partners.kehe import KeheGenerator
+    res = Injector().inject(KeheGenerator().generate(_kehe_orders(), seed=1), rate=0.5, seed=seed)
+    for e in res.ledger.entries():
+        if e.discrepancy_class == DiscrepancyClass.SHIPPED_NOT_INVOICED:
+            assert int(e.actual_value) - int(e.expected_value) >= 2
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_removing_an_order_asn_keeps_the_neighbour_stop(seed):
+    """A planted missing ASN removes only its own order's stop from a multi-stop 856."""
+    import re
+    from corpus.generator.injector import Injector
+    from corpus.generator.partners.kehe import KeheGenerator
+    orders = _kehe_orders()
+    res = Injector().inject(KeheGenerator().generate(orders, seed=1), rate=0.6, seed=seed)
+    removed = {re.search(r"PO (\S+)", e.expected_value).group(1) for e in res.ledger.entries()
+               if e.discrepancy_class == DiscrepancyClass.ORDERED_NOT_ASND}
+    shipped = {p for d in res.documents["856"] for p in re.findall(r"^PRF\*([^*~]+)", d, re.M)}
+    for o in orders:
+        assert (o.po_number in shipped) != (o.po_number in removed), o.po_number
+    for d in res.documents["856"]:
+        segs = d.split("\n")
+        hls = [s.rstrip("~").split("*") for s in segs if s.startswith("HL*")]
+        assert [int(h[1]) for h in hls] == list(range(1, len(hls) + 1))
+        assert all(h[2] == "" or int(h[2]) < int(h[1]) for h in hls)
+        ctt = next(s for s in segs if s.startswith("CTT*"))
+        assert int(ctt.rstrip("~").split("*")[1]) == len(hls)
+        st, se = segs.index(next(s for s in segs if s.startswith("ST*"))), segs.index(next(s for s in segs if s.startswith("SE*")))
+        assert int(segs[se].split("*")[1]) == se - st + 1

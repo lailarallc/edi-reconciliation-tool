@@ -10,6 +10,7 @@ from corpus.generator.injector import (
     _build_po_to_doc_indices,
     _isa_ctrl,
     _po_from_856,
+    _pos_from_856,
 )
 from corpus.generator import GenerateResult
 from corpus.generator.ledger import DiscrepancyLedger
@@ -68,7 +69,7 @@ def _make_850(isa: int, po: str, sku: str = "CHP-AS-001", qty: int = 24) -> str:
 class TestBuildPoToDocIndices:
     def test_single_856_per_po(self):
         docs = [_make_856(1001, "PO-001"), _make_856(1002, "PO-002")]
-        result = _build_po_to_doc_indices(docs, _po_from_856)
+        result = _build_po_to_doc_indices(docs, _pos_from_856)
         assert result == {"PO-001": [0], "PO-002": [1]}
 
     def test_two_856s_per_po(self):
@@ -77,9 +78,13 @@ class TestBuildPoToDocIndices:
             _make_856(1002, "PO-001"),
             _make_856(1003, "PO-002"),
         ]
-        result = _build_po_to_doc_indices(docs, _po_from_856)
+        result = _build_po_to_doc_indices(docs, _pos_from_856)
         assert result["PO-001"] == [0, 1]
         assert result["PO-002"] == [2]
+
+    def test_multi_stop_856_indexed_under_every_po(self):
+        doc = _make_856(1001, "PO-001").replace("PRF*PO-001~", "PRF*PO-001~\nHL*9*1*O~\nPRF*PO-002~")
+        assert _build_po_to_doc_indices([doc], _pos_from_856) == {"PO-001": [0], "PO-002": [0]}
 
 
 class TestOneInjectionPerDocument:
