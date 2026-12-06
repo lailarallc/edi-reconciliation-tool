@@ -652,3 +652,11 @@ work.
 **Key estimates (canonical, before plants):** 6,493 real short lines today become about 2,109 at a 0-case tolerance and 592 at 1 case. The 19 gap rows are a 1-each real short plus the planted +1 each on the invoice. int_852_match sums 852 and 856 quantities without conversion, so the 852 must stay in eaches and the model must convert.
 
 **Waiting on owner:** tolerance 0 cases (recommended) or 1; the _prev schemas renamed with a date (recommended) or dropped; pallet level in this rebuild or not (5-7 h bundled). Blog samples on hold until the rebuild is live.
+
+## 2026-12-06 (production) — units-as-cases: P1–P4 done on production; swap waits for "merge it"
+
+**Did:** Rulings (tolerance 0 cases, reported beside 1 case; rename _prev schemas with a date, drop nothing; no pallet level). Fresh backup edi_all_20261206.dump restored 89/89. Rehearsal on prodcheck_20261206 matched local exactly; swap and rollback rehearsed. Production: recount 89/89; disk 1.78 GB free; P1 renames (edi_raw_prev_20261205, edi_marts_prev_20261205, edi_raw → edi_raw_prev); P2 regenerate (ledger byte-identical, raw identical by UTC/C-collation hash); P3 dbt edi_marts_v3 70/70, fct hash identical; P4 recall report identical incl. 7 drift misses. 29b9c7a: recall notes (846 SNI behind UoM, 612 UoM behind ONA, 7 drift misses with cause), README claim withdrawn, PLAN L1 "more than one flag per line" (later, not built).
+
+**State:** Live site still reads old edi_marts (28,501 / $4,729,183). edi_marts_v3 holds the rebuild (26,688 / $4,877,038). Gate report: C:\Users\mssha\projects\published\edi-blog-samples-20261206\GATE-UNITS.md.
+
+**Next:** On "merge it": one transaction edi_marts → edi_marts_prev, edi_marts_v3 → edi_marts; merge fix/units-as-cases; deploy; check live; re-export the three blog samples; stop for ruling. Rollback: reverse swap (rehearsed) + revert commit.
