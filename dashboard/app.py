@@ -302,6 +302,7 @@ async def api_catalog_drilldown(
         expired = 0
         for row in rows:
             amt = float(row["dollar_impact"] or 0)
+            row["dollar_impact"] = amt   # numeric arrives as Decimal; JSON needs a float
             total_dollars += amt
             row["partner_label"] = display_label(row["partner_id"])
             row["po_display"] = display_id(row["po_number"], row["partner_id"])

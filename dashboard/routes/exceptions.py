@@ -75,6 +75,8 @@ def _fmt_dollar(amount: float | None) -> str:
         return "—"
     if amount == 0:
         return "$0"
+    if amount < 0:
+        return "-" + _fmt_dollar(-amount)
     if amount >= 1_000_000:
         return f"${amount / 1_000_000:.1f}M"
     if amount >= 1_000:

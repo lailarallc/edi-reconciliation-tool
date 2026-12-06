@@ -272,3 +272,33 @@ def test_a_connect_failure_raises_data_unavailable(monkeypatch):
     monkeypatch.setattr(db, "_get_conn", _refused)
     with pytest.raises(db.DataUnavailable):
         db.query("select 1")
+
+
+def test_drilldown_apis_serve_numeric_dollars_from_the_database(client, monkeypatch):
+    """psycopg2 returns numeric columns as Decimal, which JSON cannot encode:
+    both drill-downs gave a 500 on the live database until they converted it."""
+    from decimal import Decimal
+
+    def q(sql, params=()):
+        rows = _fake_query(sql, params)
+        for r in rows:
+            if "dollar_impact" in r:
+                r["exception_class"] = r["match_status"] = "shipped_not_invoiced"
+                r["dollar_impact"] = Decimal("-2.60")
+        return rows
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    for path, params in (("/api/catalog/drilldown", {"class": "shipped_not_invoiced"}),
+                         ("/api/lifecycle/drilldown", {"callout": "1"})):
+        r = client.get(path, params=params)
+        assert r.status_code == 200, path
+        row = r.json()["rows"][0]
+        assert row["dollar_impact"] == -2.6 and row["dollar_fmt"] == "-$2.60", path
+        assert row["class_label"] == "Shipped vs. Invoiced Gap (over-invoiced)", path
+
+
+@pytest.mark.parametrize("amount,shown", [(-2.6, "-$2.60"), (-75.53, "-$75.53"), (-4500.0, "-$4.5K"),
+                                          (2.6, "$2.60"), (0, "$0")])
+def test_negative_dollars_put_the_sign_before_the_dollar_mark(amount, shown):
+    from dashboard.routes.exceptions import _fmt_dollar
+    assert _fmt_dollar(amount) == shown

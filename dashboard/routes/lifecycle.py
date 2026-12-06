@@ -204,7 +204,8 @@ def get_lifecycle_drilldown(
             row["partner_label"] = display_label(row["partner_id"])
             row["po_display"] = display_id(row["po_number"], row["partner_id"])
             row["invoice_display"] = display_id(row["invoice_number"], row["partner_id"])
-            row["dollar_fmt"] = _fmt_dollar(float(row["dollar_impact"] or 0))
+            row["dollar_impact"] = float(row["dollar_impact"] or 0)   # Decimal -> JSON number
+            row["dollar_fmt"] = _fmt_dollar(row["dollar_impact"])
             row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
             if row["dispute_window_expires_at"]:
                 row["dispute_window_expires_at"] = str(
