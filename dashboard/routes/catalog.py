@@ -170,7 +170,13 @@ _PATTERNS = [
             "far longer than the four-to-six-week ordering cycle, so a bulk order and the "
             "sell-through that follows it fall in the same window. Threshold: an item is "
             "flagged only when the gap exceeds 5% of its lifetime purchases; 5% or less "
-            "passes. Both were set on 2026-12-04 before any count under them was seen."
+            "passes. Both were set on 2026-12-04 before any count under them was seen. "
+            "Explained and unexplained (rule set 2026-12-05, before the rebuild it governs): "
+            "units on order lines this tool already reports as having no ASN (a removed ASN or "
+            "mapping drift) are the explained part of the gap; the rest is unexplained. An item "
+            "is flagged only when the unexplained part exceeds 5% of purchases (ASN-shipped "
+            "plus explained), and its dollars are the unexplained part only, since the explained "
+            "part is already counted under Ordered, Not ASN'd."
         ),
         "why":            (
             "For brands selling through distributors, the 852 is the only visibility into "

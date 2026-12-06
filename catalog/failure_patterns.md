@@ -201,6 +201,8 @@ The 852 carries sell-through in ZA segments. `int_852_match` sums 852 sell-throu
 
 Window and threshold (stated 2026-12-04, before any count under them was seen): sell-through is compared with purchases over the whole corpus (Jan 2023 – Feb 2026), far longer than the distributors' four-to-six-week ordering cycle, so a bulk order and the weeks of sell-through that follow it land in the same window. An item is flagged only when the lifetime gap exceeds **5% of its lifetime purchases** (`abs(sell_through − shipped) > 0.05 × shipped`). Gaps of 5% or less pass. The threshold is dbt variable `tolerance_852_pct`; it was not tuned to the planted errors.
 
+Explained and unexplained (rule set 2026-12-05, before the rebuild it governs): units on order lines this tool already reports as having no ASN (`ordered_not_asnd`: a removed ASN or mapping drift) are the **explained** part of the gap; the rest is **unexplained**. An item is flagged only when the unexplained part exceeds 5% of purchases, where purchases are ASN-shipped plus explained units. A flagged item's dollars are the unexplained part only; the explained part is already counted under ordered-not-ASN'd.
+
 ### Partner patterns in the synthetic corpus
 
 | Partner | Quirk | Typical cause |
@@ -278,6 +280,8 @@ Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks ever
 
 - Short pay (rule set 2026-12-05, before the rebuild it governs): a second flag beside the line's one main status, checked on every line with an invoice and a payment. The main statuses and their counts are unchanged; only short pay can rise.
 - Quantity checks allow one case per line. Planted shipped-quantity errors are at least two cases, so each is above the tolerance.
+- Credit memos (rule set 2026-12-05): an invoiced quantity is net of credit memos, so an original invoice, its credit and a rebill count once.
+- A missing 997 is never planted on an ASN that another planted error removed: with the ASN gone there is nothing left to show as unacknowledged.
 
 Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
 

@@ -228,7 +228,9 @@
     is a second flag, checked on every line that has an invoice and a payment, whatever its main
     status. A line keeps its one main status, so the other classes' counts do not move; an order
     can be short-paid and short-shipped at once, and both now show. Quantity checks allow one case
-    per line: a gap of one case or less passes silently. Mapping drift has no class of its own: a corrupted ASN item code leaves the PO
+    per line: a gap of one case or less passes silently. A credit memo is netted against the invoice
+    it credits (rule set 2026-12-05): an invoiced quantity is the invoices' quantity minus the credit
+    memos' quantity, so an original, its credit and a rebill count once. Mapping drift has no class of its own: a corrupted ASN item code leaves the PO
     line without its ASN, so it surfaces as missing ASN or quantity mismatch. The planted UoM
     error (one each on an invoice) is under the one-case tolerance on both legs and never surfaces.
   </p>
