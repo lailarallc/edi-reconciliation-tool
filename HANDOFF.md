@@ -634,3 +634,13 @@ work.
 **State:** main = 3579a02 + this entry; database untouched by this step. Kept: edi_raw_prev, edi_marts_prev, edi_marts_strict, backup edi_all_20261205.dump. Worktrees edi-recon-docs4 and edi-recon-docs5 (detached, content on main) left in place.
 
 **Next:** owner ruling on dropping edi_raw_prev / edi_marts_prev / edi_marts_strict. Blog sample exports and final report (original brief steps 5-6, incl. whether pallet serial codes repeat) still owed.
+
+## 2026-12-06 — Final report sent; blog samples exported
+
+**Did:** brief steps 5-6. Samples and report in C:/Users/mssha/projects/published/edi-blog-samples-20261206/ (outside git): masked 850, full 856 and 810 for PO-ART-000006 (all lines matched), README trace, FINAL-REPORT.md. Taken from a local in-process regeneration; document hash 839d2beb… and ledger match production.
+
+**Pallet serial codes:** none exist. 856s are shipment → order → item only, with no pallet or pack HL level and no MAN*GM (SSCC) segment in any of 14,027 ship notices. Other repeats: 48 split-shipment BSN/BOL pairs (same PO, by design); ISA control numbers restart every 200-order chunk (reused 16-51 times per partner; 997 match already handles it).
+
+**Found, not fixed (owner ruling):** the generator writes canonical units as cases. PO-ART-000006 line 1 is 48 units at $2.75 in canonical, but 48 CA at $2.75 in the 850 and 1,152 EA at $0.1146 in the 810. Dollars are right; quantities are 24 times too high (×case pack). Not in DECISIONS. Blocks publishing the samples as realistic.
+
+**Next:** owner rulings on units-as-cases, missing SSCC/pallet level, and dropping edi_raw_prev / edi_marts_prev / edi_marts_strict.
