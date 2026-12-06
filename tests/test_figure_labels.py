@@ -231,3 +231,13 @@ def test_gap_rows_name_their_direction(impact, label):
     from dashboard.routes.exceptions import row_class_label
     assert row_class_label("shipped_not_invoiced", impact) == label
     assert row_class_label("short_pay", impact) == "Short Pay"
+
+
+def test_catalog_names_no_real_retailer(client):
+    """Partner patterns and the example invoice sit beside dollar figures:
+    the retailer appears only under its display label."""
+    page = client.get("/catalog").text
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    assert "walmart" not in page.lower()
+    assert "National mass retailer — High deduction volume" in text or "National mass retailer High deduction volume" in text
+    assert "NMR-INV-055: $1,140.00" in text
