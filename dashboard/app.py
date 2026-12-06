@@ -273,7 +273,7 @@ async def api_catalog_drilldown(
     """Return exception rows for a specific failure pattern class."""
     if not exception_class or not db.is_configured():
         return JSONResponse([])
-    from dashboard.routes.exceptions import _CLASS_LABELS, _date_where
+    from dashboard.routes.exceptions import _date_where, row_class_label
     try:
         conditions = ["exception_class = %s"]
         params: list = [exception_class]
@@ -307,9 +307,7 @@ async def api_catalog_drilldown(
             row["po_display"] = display_id(row["po_number"], row["partner_id"])
             row["invoice_display"] = display_id(row["invoice_number"], row["partner_id"])
             row["dollar_fmt"] = _fmt_dollar(amt)
-            row["class_label"] = _CLASS_LABELS.get(
-                row["exception_class"], row["exception_class"]
-            )
+            row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
             if row["dispute_window_expires_at"]:
                 row["dispute_window_expires_at"] = str(row["dispute_window_expires_at"])
             if row["dispute_urgent"]:

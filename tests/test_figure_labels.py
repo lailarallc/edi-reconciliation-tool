@@ -80,7 +80,7 @@ def test_headline_says_planted_errors_in_a_test_corpus_with_the_rate(client, fak
 
 def test_each_of_the_four_class_totals_carries_the_planted_note_and_rate(client, fake_db):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
-    for label, amount in (("Ordered, Not ASN'd", "$1.0M"), ("Shipped, Not Invoiced", "$2.0M"),
+    for label, amount in (("Ordered, Not ASN'd", "$1.0M"), ("Shipped vs. Invoiced Gap", "$2.0M"),
                           ("Short Pay", "$3.0M"), ("Quantity Mismatch", "$4.0M")):
         i = text.index(f"{label} {amount}")
         card = text[i:i + 160]
@@ -221,3 +221,13 @@ def test_852_recall_file_matches_the_validator_summary_keys():
     if not p.exists():
         pytest.skip("written by corpus.validate --write-852-summary on the validated build")
     assert set(json.loads(p.read_text(encoding="utf-8"))) == {"items_cut", "above_line", "found", "below_line"}
+
+
+@pytest.mark.parametrize("impact,label", [
+    (-4.875, "Shipped vs. Invoiced Gap (over-invoiced)"),
+    (190.0, "Shipped vs. Invoiced Gap (under-billed)"),
+])
+def test_gap_rows_name_their_direction(impact, label):
+    from dashboard.routes.exceptions import row_class_label
+    assert row_class_label("shipped_not_invoiced", impact) == label
+    assert row_class_label("short_pay", impact) == "Short Pay"

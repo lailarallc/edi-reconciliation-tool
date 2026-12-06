@@ -198,16 +198,14 @@ def get_lifecycle_drilldown(
             limit %s offset %s
         """, tuple(params))
         total = int(rows[0]["total_count"]) if rows else 0
-        from dashboard.routes.exceptions import _fmt_dollar, _CLASS_LABELS
+        from dashboard.routes.exceptions import _fmt_dollar, row_class_label
         for row in rows:
             row.pop("total_count", None)
             row["partner_label"] = display_label(row["partner_id"])
             row["po_display"] = display_id(row["po_number"], row["partner_id"])
             row["invoice_display"] = display_id(row["invoice_number"], row["partner_id"])
             row["dollar_fmt"] = _fmt_dollar(float(row["dollar_impact"] or 0))
-            row["class_label"] = _CLASS_LABELS.get(
-                row["exception_class"], row["exception_class"]
-            )
+            row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
             if row["dispute_window_expires_at"]:
                 row["dispute_window_expires_at"] = str(
                     row["dispute_window_expires_at"]

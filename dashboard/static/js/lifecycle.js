@@ -47,7 +47,7 @@
 
   var CALLOUT_LABELS = [
     "Ordered, Not ASN'd",
-    "Shipped, Not Invoiced",
+    "Shipped vs. Invoiced Gap",
     "Short Pay",
   ];
 

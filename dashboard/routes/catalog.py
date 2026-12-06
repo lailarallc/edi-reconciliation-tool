@@ -46,7 +46,7 @@ _PATTERNS = [
     },
     {
         "key":            "shipped_not_invoiced",
-        "label":          "Shipped, Not Invoiced",
+        "label":          "Shipped vs. Invoiced Gap",
         "tier":           "revenue",
         "documents":      "856 ASN ↔ 810 Invoice",
         "impact_formula": "abs(shipped_qty − invoiced_qty) × unit_price",

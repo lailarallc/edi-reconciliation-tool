@@ -50,13 +50,22 @@ PLANTING_RATE = 0.3
 
 _CLASS_LABELS = {
     "ordered_not_asnd":      "Ordered, Not ASN'd",
-    "shipped_not_invoiced":  "Shipped, Not Invoiced",
+    "shipped_not_invoiced":  "Shipped vs. Invoiced Gap",
     "short_pay":             "Short Pay",
     "uom_mismatch":          "UoM Mismatch",
     "qty_mismatch":          "Quantity Mismatch",
     "852_discrepancy":       "852 Sell-Through Gap",
     "missing_997_ack":       "Missing 997 ACK",
 }
+
+def row_class_label(exception_class: str, dollar_impact) -> str:
+    """Label for one exception row. shipped_not_invoiced is signed (positive =
+    under-billed, negative = over-invoiced), so its rows name the direction."""
+    label = _CLASS_LABELS.get(exception_class, exception_class)
+    if exception_class == "shipped_not_invoiced" and dollar_impact:
+        label += " (over-invoiced)" if float(dollar_impact) < 0 else " (under-billed)"
+    return label
+
 
 _NO_DISPUTE_CLOCK = frozenset({"852_discrepancy", "missing_997_ack"})
 
@@ -331,7 +340,7 @@ def get_exceptions(
         """, tuple(params))
         for row in rows:
             row["dollar_fmt"] = _fmt_dollar(float(row["dollar_impact"] or 0))
-            row["class_label"] = _CLASS_LABELS.get(row["exception_class"], row["exception_class"])
+            row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
         return rows
     except Exception:
         logger.exception("get_exceptions query failed")
