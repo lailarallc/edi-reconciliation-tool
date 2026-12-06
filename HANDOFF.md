@@ -624,3 +624,13 @@ work.
 **Found, not fixed:** (1) /api/catalog/drilldown and /api/lifecycle/drilldown return 500 on real data (Decimal dollar_impact left in the JSON rows); also on the unchanged code. (2) Live /catalog: "Walmart — High deduction volume ..." sits directly before "Example 810 invoice NMR-INV-055: $1,140.00" (dashboard/routes/catalog.py partner patterns); real retailer name beside a dollar figure. (3) Negative amounts render "$-2.60".
 
 **Next:** owner "merge it" for step 7 (merge + deploy). Owner rulings on the three findings. Blog sample exports and final report (original brief steps 5-6) still owed.
+
+## 2026-12-05 (deploy) — Step 7 done: fix/misleading-figures merged to main and deployed
+
+**Did:** owner said "merge it". Three fixes landed first, each with a test that fails on the old code: 23f4e75 /catalog names no real retailer (fix was da0ad9d); b177130 total card states it sums four classes and excludes the 852 gap and UoM (text was fc55e5d); cf7be95 drill-downs convert Decimal to float, negatives read "-$2.60". Merged origin/main (doc files only) as 3579a02; unit 259 passed / 44 skipped; pushed to main; Deploy to Fly.io run 47609570250 succeeded.
+
+**Live check (reconcile.lailarallc.com):** class card and filter read "Shipped vs. Invoiced Gap" ($75.53). Zero "Walmart", "UNFI", "KeHE" or other retailer names on /, /catalog, /exceptions, /lifecycle, /ack-status; example invoice NMR-INV-055 $1,140.00 sits under "National mass retailer". /api/catalog/drilldown 200 (gap rows: "-$2.60", "(over-invoiced)", "National mass retailer"); /api/lifecycle/drilldown callouts 0/1/2 all 200 with 9,173 / 19 / 4,963 totals. Total card ("Dollars on planted errors") $4.3M with "excludes the 852 gap and UoM."
+
+**State:** main = 3579a02 + this entry; database untouched by this step. Kept: edi_raw_prev, edi_marts_prev, edi_marts_strict, backup edi_all_20261205.dump. Worktrees edi-recon-docs4 and edi-recon-docs5 (detached, content on main) left in place.
+
+**Next:** owner ruling on dropping edi_raw_prev / edi_marts_prev / edi_marts_strict. Blog sample exports and final report (original brief steps 5-6, incl. whether pallet serial codes repeat) still owed.
