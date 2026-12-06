@@ -9,6 +9,101 @@ For things that didn't work, see FAILURES.md.
 
 ---
 
+## 2026-12-04 (causes) — Why strict recall misses; two old tests fixed; no detection check changed
+
+**Did (local copy only, no production connection):** ea2db85 on `fix/misleading-figures` (pushed): the 852 delta test now uses total_reported_qty/total_shipped_qty (it queried columns that never existed); the non-negative dollar test now exempts shipped_not_invoiced, signed by the 2026-07 design. Neither deleted. Integration 34/34 pass on the local copy; unit 162 pass, 37 skip.
+
+**Causes found (not fixed, per Shawn):**
+- 788 missed short pays: every one resolves to its PO, but every line of that PO stops earlier in the int_four_way_match status cascade, so short_pay is never evaluated. 543 share the PO with another plant (418 ASN removal, 93 SN1 bump, 32 mapping drift). 245 have no other plant: 184 POs the clean corpus shipped short (qty_mismatch), 53 KeHE POs with no ASN at all (13 lost theirs when a neighbour's multi-stop 856 was removed, and the ledger records only the neighbour's PO; 40 the generator never wrote an 856 for, yet invoiced and paid), 8 with shipped-vs-invoiced gaps.
+- 333 silent shipped-not-invoiced: all 333 are 1-case SN1 bumps; the check flags only gaps over the 1-case tolerance. The old flat-12 conversion hid this: it flagged these POs for a false invoice gap (90 silent then, 333 now).
+- 852 flags 99 of 100: the lifetime gap (median 10.6% of shipped) is not the planted 852 cuts (median 0.5%). It is shipments missing from the 856s: on KeHE/UNFI, 66% planted ASN removals, 12% planted mapping drift, 21% orders with no ASN and nothing planted. Counting those orders as shipped and adding back the planted cuts, all 100 items fall within 5% (gap -3.5% to 0%).
+
+**State:** Production `edi_marts_strict` still has the slow lateral 997 view; no production access since the DB run.
+
+**Next:** Shawn rules on the production rebuild of edi_marts_strict with 71759e7, and on whether any of the three causes changes the ledger contract or the generator (each is a ruling, not a fix).
+
+---
+
+## 2026-12-04 (997 speed) — int_997_match rewritten as a hash join; same rows
+
+**Did:** 71759e7 on `fix/misleading-figures` (pushed): the lateral join is replaced by row_number() over an equi-join (partner, control number, functional id) with the same 7-day window. On the verified local copy: old and new views both 30,975 rows, 0 differences either way, 4,604 flagged in both, no tied earliest 997s, fct_exceptions identical per class (rows and dollars). Full read 253.6 s → 0.47 s; fct_exceptions build 394 s → 1.2 s; integration suite 25m47s → 10 s. New test `test_a_full_read_finishes_within_60_seconds` failed on the lateral view, passes now. Integration: 32 pass, 2 fail (the two pre-existing tests below). Unit: 162 pass, 37 skip.
+
+**State:** Production `edi_marts_strict` still holds the slow lateral view (built before 71759e7); its rows are identical. No production access since the DB run; live site and edi_marts untouched. No detection check changed.
+
+**Next:**
+1. Shawn: rebuild edi_marts_strict on production with 71759e7 before any swap (needs DB access again).
+2. Shawn to rule on the two pre-existing failing integration tests (852 delta test queries nonexistent columns; non-negative dollar test contradicts the signed-impact design).
+3. Shawn to rule on the post's recall claim (strict: short-pay 83.9%, 852 95.5%, 997 95.4%).
+4. Swap/deploy only on Shawn's word.
+
+---
+
+## 2026-12-04 (DB run) — Backup verified, strict schema built, recall run old vs new; no swap, no deploy
+
+**Did:** Shawn lifted the admin-login rule for this run only (postgres login, password from env, never printed); the exception has ended. Tunnel opened and closed (no port listening at end).
+- Backup: `C:/Users/mssha/backups/edi-reconciliation-tool/edi_marts_20261204.dump` (1,924,032 bytes, pg_dump -Fc, PG17) + dependency dump `edi_raw_staging_deps_20261204.dump` (2,728,352 bytes). Restored into a throwaway local PG17 cluster (scratchpad, port 55432): all 11 counts match production. PASSED.
+- Built `edi_marts_strict` on production (f65fdd4 adds a `build_schema` var; default naming unchanged). Nothing in edi_raw/edi_staging/edi_marts written; edi_marts counts re-checked identical after the build.
+- fct_exceptions old → new: total 519,336 → 27,557; missing_997_ack 487,211 → 4,604; shipped_not_invoiced 9,386 → 97 ($1,807,711 → $41,372); short_pay 4,002 → 4,120 ($439,864 → $446,384); 852_discrepancy 100 → 99 ($1,755,607 → $1,748,321); ordered_not_asnd 9,188 and qty_mismatch 9,449 unchanged; uom_mismatch 0 → 0.
+- Recall (ledger 22,476 entries; batches KeHE 17 / UNFI 19 / Walmart 51 agree with DB), legacy vs strict on new marts: SNI 100% vs 100% of visible (4,289 found, 333 of 4,622 silent); short-pay 99.9% vs 83.9%; ordered-not-asnd 100 vs 100; mapping-drift 100 vs 100; 852 100% vs 95.5%; 997 100% vs 95.4%; uom n/a (3,065 invisible). On old marts, strict: short-pay 81.5%, 997 91.3%, others 100%.
+- Integration tests: old marts 7 fail / 26 pass; new marts 2 fail / 31 pass.
+
+**State:** edi_marts_strict exists on production beside edi_marts; live site and edi_marts untouched; branch pushed (f65fdd4). No detection check changed after the numbers.
+
+**Next:**
+1. Fix int_997_match performance before any deploy: the lateral join is a nested loop (each of ~14.8k documents rescans 27.7k acks with to_date): one read took 31+ min on production (cancelled), the local fct build 394 s. The 997-heavy integration tests and both recall runs were run against the verified local copy; local strict build matched production per class, rows and dollars.
+2. Two failing integration tests on new marts are pre-existing: `test_delta_calculation_is_correct` queries columns that never existed (reported_qty/shipped_qty; since a466814); `test_dollar_impact_is_non_negative` contradicts the 2026-07 signed-impact design (97 SNI rows negative). Shawn to rule.
+3. Shawn to rule on the post's recall claim given short-pay 83.9% (788 misses, KeHE-heavy) and the SNI silent count.
+4. Swap/deploy only on Shawn's word; drop edi_marts_strict afterwards on his word.
+
+---
+
+## 2026-12-04 (latest) — Validator tightened on the branch; fresh recall run waits for DB approval
+
+**Did:** On `fix/misleading-figures` (pushed): fa49e21 /catalog states the recall matching rule (committed alone, before the validator); 1f18c9d strict `validate()` — found only on partner + order batch + PO (PO classes), partner + item (852), partner + batch + acknowledged document (997); no partner-level fallback; old function kept as `validate_legacy`; `main()` prints old vs new recall per class side by side and fails closed if ledger and DB batch counts differ. 9 gap tests (tests/test_validate_strict.py, incl. Distributor B 852) failed on the old validator (8 assertions, 1 missing function) and pass now. Batch recovery on the real ledger: KeHE 17, UNFI 19, Walmart 51; (partner, batch, class, ISA) has 0 duplicates. Unit suite 162 pass, 36 skip, 0 fail.
+
+**State:** No detection check changed after any count was seen. No model or validator has run on Postgres. Live site unchanged. The DB loaders in validate.py (`_load_doc_index`, `_load_strict_mart_rows`) are untested against a real database. 852 matches on partner + item only: its check runs over the whole corpus, so there is no batch or PO to match.
+
+**Next:**
+1. When Shawn approves DB access: limited login from an env var; back up edi_marts and verify restore; build into a separate schema; `python -m corpus.validate --schema <new> --staging-schema <new staging>`; report every number old/new and recall per class under both validators. No swap or deploy until Shawn says so.
+2. Visual check of relabeled pages at 1440px and 375px before any deploy.
+
+---
+
+## 2026-12-04 (later) — Shawn's rulings 1–4 applied on the branch; DB steps wait for approval
+
+**Did:** On `fix/misleading-figures` (pushed): d4d4ba9 test_validate fixtures (3 failures since June were stale fixtures: 8520c21 made isa_to_po a set, tests passed strings); 6401ead per-SKU case packs (seed sku_case_packs.csv replaces uom_conversions.csv) + UoM 810 leg; 1a49e74 methodology states the 852 window and 5% threshold (committed before the model); 9c89708 int_852_match 5% rule; fb45671 subtitle, lifecycle dollars, 852 card relabeled. Unit suite 143 pass, 36 skip, 0 fail.
+
+**State:** No model change has run on Postgres. Live site unchanged. Validator weakness found (below) — not changed, needs a ruling.
+
+**Next:**
+1. Ruling needed before the fresh recall run: corpus/validate.py counts a planted 852 or 997 entry as found if ANY row of that class exists for ANY partner (partner-level fallback ignores partner), and isa_to_po keys on ISA alone although ISA numbers recur per generator chunk and per partner. So 852/997 recall cannot fail and other classes can be credited to another chunk's PO. Recommend: tighten (partner + ISA key, per-document 997 match, per-item 852 match) before quoting recall.
+2. When Shawn approves DB access: limited login from env var, back up edi_marts and verify restore, build into a separate schema, run integration tests + `make validate` there, report all old/new numbers and per-class recall. No swap or deploy until Shawn says so.
+3. Visual check of the relabeled pages at 1440px and 375px before any deploy.
+
+---
+
+## 2026-12-04 — Three misleading figures: items 1, 5 done on a branch; 2 drafted; 3, 4 held; nothing deployed
+
+**Started from:** Brief to fix three live figures (Total Exposure $6.0M, Missing 997 ACK 487,211, 852 gap 100) plus UoM invoice leg, partner names in page data, tests, recall validation, deploy.
+
+**Did:** Branch `fix/misleading-figures` (pushed, not merged; worktree `../edi-reconciliation-tool-figures`), 5 commits:
+- da0ad9d item 5: filter values and ?partner= use label keys (distributor-a/-b, national-mass-retailer); drill-down JSON drops partner_id/po_number/invoice_number; catalog partner lists use labels.
+- fc55e5d item 1: headline "Dollars on planted errors", test corpus, 30% planting rate, "not an estimate of any brand's loss"; same note on the four class cards.
+- a9be827 item 2: int_997_match one row per document; earliest 997 on/after doc within 7 days. NOT RUN against Postgres.
+- 654e50d item 2: 997 card shows rate with "N of M" beside it.
+- e4e7438 item 4 (text only): /catalog UoM card says sub-tolerance errors pass silently.
+Unit tests: 133 pass, 34 skip (DB), 3 fail (the pre-existing test_validate.py trio, failing since June). Each new unit test failed on the prior code first.
+
+**State:** Live site unchanged. Production DB access was refused this session (auto-mode permission), so no live counts, no integration tests, no recall validation, no mart rebuild. 997 new count unknown; expected near the ledger's 4,804 planted drops plus ~1 UNFI credit memo per chunk (generator never acks credits) — unverified. Items 3 and 4 (invoice leg) held for rulings below.
+
+**Next:**
+1. Shawn rules on item 3: the 852 generator copies each order's first shipment into the 852 in the ship week, so there is no 4–6 week cycle in the data and the check already uses lifetime totals; all 100 flag because `abs(delta) > 0` has zero tolerance (planted 852 cuts, SN1 bumps, mapping drift, multi-shipment orders). Recommend: stated tolerance on the lifetime comparison, chosen before looking at counts.
+2. Shawn rules on item 4: uom_conversions uses a flat 12 per case; 15 of 50 SKUs pack 24 or 6. Walmart invoices for those likely land as negative (over-invoiced) shipped_not_invoiced rows — live count 9,386 vs 4,622 planted. Fix conversion per SKU first, then add the invoice leg.
+3. With DB access granted: run tests/test_matching.py (new 997 tests must fail on current marts first), dbt build on a backup-then-swap, `make validate`, fix or retire the 3 test_validate.py failures, then merge and deploy.
+4. Shared checkout has an uncommitted 2026-11-06 DECISIONS.md entry from another session (commit 7b70eac's record) — left alone.
+
+---
+
 ## 2026-07-20 — fct_exceptions dbt rebuild + credential sync
 
 **Started from:** fct_exceptions.sql had abs() removed from
@@ -471,3 +566,61 @@ work.
 **Next:** Nothing outstanding for this repo.
 
 ---
+
+## 2026-12-05 — Ruling applied on branch, local only (fix/misleading-figures @ ad1dc66)
+
+**Did:** cc9d241 rule first (short pay as second flag; one-case tolerance). ea4e563 `is_short_pay` flag, fct takes short pay from it, dashboard states the tolerance. ad1dc66 injector: overshipment bumps >= 2 cases; ordered-not-asnd cuts only its own stop from a KeHE multi-stop 856 (172 neighbour losses -> 0). Regenerated locally from canonical orders restored from the 2026-07-03 dump (counts match production corpus exactly); ledger saved at C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205/.
+
+**Correction to the 12-04 causes:** the "40 KeHE orders never written" were also neighbour losses (my ±1 PO pairing check was wrong). The generator writes an 856 for every order.
+
+**Strict recall, regenerated:** SNI 100% (4,656 of 4,656 visible), short pay 100%, ONA 100%, drift 100%, 852 100%, 997 95.3% (225 missed: all acknowledge an 856 removed by a planted missing ASN). Integration 37/37 local; unit 205 passed, 40 skipped.
+
+**Open, not done:** UNFI credit/rebill (19 orders): original + rebill both count, credit excluded — a check limit, not a planting bug; needs ruling. 852 still flags 100/100: every gap is planted ASN removals (89%) + drift (11%). Production needs edi_raw regenerated (truncate + reload), not only a schema build. No production connection; no login ruled.
+
+## 2026-12-05 (late) — Three rulings applied, local only (fix/misleading-figures @ e9ac731)
+
+**Did:** 06577ee rules first. 031544a credit memos netted (19 UNFI orders; SNI 93 -> 23). 5186e4f no 997 planted on a removed ASN (225 fewer plants). e9ac731 852 split explained/unexplained, flag on unexplained, card shows both. Regenerated + rebuilt locally (edi_marts_final); ledger at C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205b/.
+
+**Production backup (taken, verified, nothing written):** C:/Users/mssha/backups/edi-reconciliation-tool/edi_all_20261205.dump, 7,155,230 bytes, sha256 8f5844b7…; restored locally, 30 of 30 tables/views match row for row.
+
+**Result:** strict recall 100% for SNI, short pay, ONA, drift, 997; UoM n/a; 852 0% of 2,090 — 852 flags 0 of 100 items: planted 852 cuts are 0.4–2.5% of purchases per item, all under the 5% line. Needs ruling. Integration 41/41 local; unit 226 passed, 44 skipped.
+
+**Next:** owner ruling on 852 plant size, then production plan (gate numbers in session report), re-check backup row counts before step 1.
+
+## 2026-12-05 (night) — 852 plant ruling applied, local only (fix/misleading-figures @ 32e8d63)
+
+**Did:** 2bd7ba4 rule first. 3ef80e2 852 cuts per item, 2-15%, old draws kept (non-852 ledger and raw tables identical). 11136c4 validator: item-matched, <=5% expected-invisible, summarize_852. 0983d67 card states the pipeline limit + counts. 32e8d63 batch fix for multi-line 852 + dashboard/data/recall_852.json. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205c/.
+
+**Result:** recall 100% every visible class; 852: 29 items cut, 23 above 5% all found, 6 below expected-invisible; check flags exactly 23 items. Only 852 moved (852 rows 0 -> 23, $451,429). Integration 41/41, unit 242 passed.
+
+**Next:** owner approval of production steps 1-6 (gate numbers in session report); re-count production against edi_all_20261205.dump before step 1. Blog recall section rewritten by Shawn after go-live.
+
+## 2026-12-05 (late night) — Production run: gate missed at step 2, rolled back
+
+**Did:** recount matched backup 30/30. Step 1 renamed edi_raw -> edi_raw_prev; step 2 regenerated edi_raw on production. Raw counts missed the gate (856 69,788 vs 69,601; 997 27,922 vs 27,915; ledger 30,832 vs 30,877). Rolled back in one transaction (dropped only the 6 tables this run loaded; renamed edi_raw_prev back). Production matches the backup again, 30/30. Tunnel closed. No build, no swap, no deploy.
+
+**Cause:** corpus/generator/base.py reads canonical orders ORDER BY po_date only (6,584 of 6,908 distributor and 10,121 of 10,124 Walmart orders share a date); lines and shipments have no ORDER BY. The corpus follows physical row order, which differs between production and a restored copy.
+
+**Next:** owner ruling on a deterministic sort (po_date, order_id; lines and shipments by order_id then key), then regenerate locally, new gate numbers, ask again.
+
+## 2026-12-05 (sort fix) — Generator reads in a fixed order; rehearsal on backup copy matches local
+
+**Did:** c843cca (pushed) on fix/misleading-figures: canonical reads sorted (orders po_date, order_id; lines order_id, sku; shipments order_id, ship_date, shipment_id) - the only six DB reads in the generator. tests/test_generator_determinism.py serves shuffled stored orders (failed 4/4 before the fix). Proof on two real DB copies (normal vs shuffled storage): ledger identical, all 100,072 documents identical by hash. Local regen into edi_marts_v4. Rehearsal: restored production backup (prodcheck_20261205) + canonical rows in a third shuffled order, production steps 1-3 mirrored (rename edi_raw -> edi_raw_prev, regenerate, build edi_marts_v2): ledger byte-identical, every count and dollar identical, fct_exceptions identical except the build timestamp. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205d/.
+
+**Result:** strict recall 100% every visible class (SNI 4,599 visible + 4 invisible; short pay 4,963; ONA 1,759; drift 1,353; 997 4,505; UoM n/a 3,009). 852: 8,392 visible lines all found, 2,173 invisible; 29 items cut, 23 above 5% all found, 6 below. Integration 41/41, unit 247 passed / 44 skipped.
+
+**New gate:** raw 850 77,480; 856 69,837; 810 77,664; 820 17,032; 852 36,619; 997 28,003; ledger 30,757. fct: ONA 9,173 ($3,408,237); qty 9,799 ($335,947); SNI 19 (-$76 signed, all over-invoiced); short pay 4,963 ($538,256); 852 23 ($446,819); missing_997 4,524. Total 28,501 rows, $4,729,183.
+
+**Next:** owner approval for production steps 1-6 against the new gate; recount production against edi_all_20261205.dump before step 1. Merge/deploy only on "merge it".
+
+## 2026-12-05 (production) — Steps 1-6 done; new figures live; deploy waits for "merge it"
+
+**Did (branch fix/misleading-figures, pushed):** 84d9edd dashboard label "Shipped vs. Invoiced Gap", rows say (over-invoiced) or (under-billed); class key, model, figures unchanged (owner ruling, fix A). 9988f87 validator recall tables name the mart class a planted class is found as, counted from the run ("planted shipped-not-invoiced errors are found as quantity mismatch (4,590 ...): the quantity check runs first"). Unit 251 passed / 44 skipped; integration 41/41. Local screen check: the 19 gap rows show "National mass retailer", all (over-invoiced), no "Walmart" on /, /catalog, /lifecycle, /exceptions.
+
+**Production:** recount matched edi_all_20261205.dump 30/30; canonical raw hashes match local. Step 1 edi_raw -> edi_raw_prev. Step 2 regenerated: raw counts on gate, ledger byte-identical to local. Step 3 dbt build edi_marts_v2 70/70. Step 4 gate: every count and dollar on gate; fct_exceptions rows identical to local except build timestamp; strict recall report identical to local, PASSED. Step 5 swap in one transaction (edi_marts -> edi_marts_prev, edi_marts_v2 -> edi_marts). Step 6 live page: Total Exposure $4.3M, ONA $3.4M / 9,173, gap $75.53 / 19, short pay $538.3K / 4,963, qty $335.9K / 9,799, 852 $446.8K / 23, 997 4,524. Live code is still the old deploy, so the card reads "Shipped, Not Invoiced" until merge. Tunnel closed. Kept: edi_raw_prev, edi_marts_prev, edi_marts_strict. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/prod_20261205/.
+
+**Rollback if needed:** in one transaction rename edi_marts -> edi_marts_v2, edi_marts_prev -> edi_marts; raw: drop the 6 new edi_raw tables, rename edi_raw_prev -> edi_raw. Last resort: pg_restore edi_all_20261205.dump.
+
+**Found, not fixed:** (1) /api/catalog/drilldown and /api/lifecycle/drilldown return 500 on real data (Decimal dollar_impact left in the JSON rows); also on the unchanged code. (2) Live /catalog: "Walmart — High deduction volume ..." sits directly before "Example 810 invoice NMR-INV-055: $1,140.00" (dashboard/routes/catalog.py partner patterns); real retailer name beside a dollar figure. (3) Negative amounts render "$-2.60".
+
+**Next:** owner "merge it" for step 7 (merge + deploy). Owner rulings on the three findings. Blog sample exports and final report (original brief steps 5-6) still owed.

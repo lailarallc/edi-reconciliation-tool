@@ -75,6 +75,17 @@ Full plan: `docs/plans/2026-06-10-001-feat-edi-reconciliation-pipeline-plan.md`
 
 ---
 
+## Figure-honesty fixes — 2026-12-04 (branch fix/misleading-figures, not merged)
+
+- [x] 1. Exposure + four class totals labeled as planted-error dollars with 30% rate
+- [ ] 2. Missing 997: model fixed + rate card (done on branch); live old→new count pending DB run
+- [ ] 3. 852 gap check — held: premise (ordering cycle) not in the data; ruling needed on tolerance
+- [ ] 4. UoM invoice leg — held: flat 12/case conversion vs 24/6-count SKUs; methodology note done
+- [x] 5. No real partner code in page data beside dollar figures
+- [ ] 6–8. Integration tests, recall validation, deploy, live text check — blocked on DB access
+
+---
+
 ## Arc history
 
 When an arc completes, archive its goal, completion date, and outcome

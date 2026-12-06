@@ -204,3 +204,35 @@ This preserves the history of why something is the way it is.
 - **Why:** The `paid` case count is reverse-engineered from `total_paid_dollars / avg_unit_price`. SKU price variation means the case-equivalent can round to equal invoiced even when the dollar shortfall is real. Displaying cases for this gap is misleading.
 - **Scope:** PO lifecycle visual, any future display of the invoiced→paid gap
 - **Do not:** Revert to case-count delta for the short-pay callout pill
+
+---
+
+### 2026-12-04 — Exposure dollars are labeled as planted-error dollars with the planting rate
+- **Why:** "Total Exposure $6.0M" (11.4% of corpus revenue) is that size only because the generator planted errors at 30%. Read bare, it looks like a brand's loss estimate.
+- **Scope:** Dashboard headline and the four exposure class cards (branch fix/misleading-figures, fc55e5d). `PLANTING_RATE` in dashboard/routes/exceptions.py is pinned by test to the generator's `--injection-rate` default.
+- **Do not:** Show a planted-error dollar total without "test corpus" and the planting rate beside it, or call it exposure, risk or loss.
+
+### 2026-12-04 — Partner filters carry label keys, not partner codes (supersedes the 2026-11-06 "filter values keep the IDs")
+- **Why:** Option values, ?partner= and drill-down JSON are page data on pages with Cinderhaven dollar figures; they carried UNFI/KEHE/WALMARTUS.
+- **Scope:** dashboard/labels.py `partner_key`/`partner_from_key`; every route taking `partner`; catalog and lifecycle drill-down JSON (da0ad9d, branch).
+- **Do not:** Accept a raw partner code as a filter value, or return partner_id/po_number/invoice_number in JSON beside dollar figures.
+
+### 2026-12-04 — A 997 acknowledges a document only if dated on or after it, within 7 days
+- **Why:** ISA control numbers restart every generator chunk; joining on the number alone fanned each document out to one row per chunk (487,211 rows) and let older 997s acknowledge newer documents.
+- **Scope:** transforms/models/marts/int_997_match.sql, var `ack_lookahead_days` (a9be827, branch, not yet run on Postgres).
+- **Do not:** Join 997s to outbound documents on control number alone.
+
+### 2026-12-04 — Unit conversion uses each SKU's case pack (Shawn's ruling 1)
+- **Why:** A flat 12 per case misread the 15 SKUs that pack 24 or 6, producing false shipped-not-invoiced rows; a new UoM invoice leg on top would only relabel them.
+- **Scope:** transforms/seeds/sku_case_packs.csv (from corpus/generator/x12_utils.CASE_PACK; tests/test_case_packs.py keeps them equal), int_four_way_match. The 810 leg mirrors the 856 leg with the unchanged one-case tolerance.
+- **Do not:** Reintroduce a per-partner or flat EA/CA factor.
+
+### 2026-12-04 — 852 gap: lifetime window, flag only gaps over 5% of lifetime purchases (Shawn's ruling 2)
+- **Why:** Scales with volume; a one-case tolerance would flag nearly every high-volume item. Stated on /catalog before any count under it was seen.
+- **Scope:** int_852_match `tolerance_852_pct` (0.05), catalog card, catalog/failure_patterns.md.
+- **Do not:** Change the 5% after seeing counts or recall; any change is a new ruling, recorded before the run.
+
+### 2026-12-04 — Recall counts a planted error found only on partner, order batch and PO (Shawn's ruling)
+- **Why:** The old validator credited 852/997 entries and unresolved ISAs to any partner's row, and resolved ISA numbers across generator chunks where they recur, so its recall could not fail. The post's "six of seven kinds found" rests on that number.
+- **Scope:** corpus/validate.py `validate` (strict) vs `validate_legacy` (reported beside it); 852 on partner + item; 997 on partner + batch + acknowledged document (997 ISA − 1). Rule stated on /catalog (fa49e21) before the validator changed.
+- **Do not:** Reintroduce a partner-level fallback, or change any detection check after seeing recall numbers.
