@@ -82,10 +82,10 @@
       <div class="exception-card__count">
         {% if card.ops_only and ack_rate %}of outbound transmissions unacknowledged within 48 hours: {{ "{:,}".format(ack_rate.unacked) }} of {{ "{:,}".format(ack_rate.transmissions) }}
         {% elif card.ops_only %}unacknowledged transmissions
-        {% elif card.exception_class == 'uom_mismatch' and card.exception_count == 0 %}none above the one-case tolerance on the ASN or invoice; smaller errors pass silently — <a href="/catalog#uom_mismatch" style="color:var(--navy);">see methodology</a>
+        {% elif card.exception_class == 'uom_mismatch' and card.exception_count == 0 %}none on the ASN or invoice — <a href="/catalog#uom_mismatch" style="color:var(--navy);">see methodology</a>
         {% elif card.exception_class == '852_discrepancy' %}<span title="Lifetime sell-through gap (shipped vs. reported sell-through) — a timing signal, not included in the planted-error total.">{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}</span> <span class="no-dispute-tag" style="display:inline-block;font-size:10px;">Timing signal</span><br>
         <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>{% if date_start or date_end %} <span class="no-dispute-tag" style="display:inline-block;font-size:10px;" title="852 rows are lifetime (partner, SKU) aggregates with no per-period dates — this card always shows the full corpus.">Full corpus &mdash; not date-filterable</span>{% endif %}<br>
-        {% if split_852 %}<span class="split-852" style="font-size:11px;color:var(--text-secondary);">{{ split_852.flagged }} of {{ split_852.item_count }} items over 5% unexplained. Sell-through minus ASN-shipped: {{ "{:+,}".format(split_852.gap) }} cases = {{ "{:+,}".format(split_852.explained) }} explained (orders already reported without an ASN) {{ "{:+,}".format(split_852.unexplained) }} unexplained.</span><br>{% endif %}
+        {% if split_852 %}<span class="split-852" style="font-size:11px;color:var(--text-secondary);">{{ split_852.flagged }} of {{ split_852.item_count }} items over 5% unexplained. Sell-through minus ASN-shipped: {{ "{:+,}".format(split_852.gap) }} eaches = {{ "{:+,}".format(split_852.explained) }} explained (orders already reported without an ASN) {{ "{:+,}".format(split_852.unexplained) }} unexplained.</span><br>{% endif %}
         <span class="limit-852" style="font-size:11px;color:var(--text-secondary);">Limit: a gap under 5% cannot be told apart from stock still in the pipeline.{% if recall_852 %} Planted cuts: {{ recall_852.above_line }} item{{ 's' if recall_852.above_line != 1 else '' }} above 5%, {{ recall_852.found }} found; {{ recall_852.below_line }} below 5%, not expected to show.{% endif %}</span><br>
         {% elif card.exposure %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}<br>
         <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>
@@ -101,7 +101,7 @@
     {% endfor %}
   </div>
   <p class="tolerance-note" style="font-size:12px;color:var(--text-secondary);margin-top:12px;max-width:720px;line-height:1.5;">
-    Quantity checks allow one case per line: a gap of one case or less passes silently.
+    Quantity checks allow no gap: documents carry whole cases, so a line matches the order or is flagged.
     Short pay is counted on every invoice paid short, even when the line also has an earlier problem.
     <a href="/catalog#recall" style="color:var(--navy);">See methodology</a>
   </p>

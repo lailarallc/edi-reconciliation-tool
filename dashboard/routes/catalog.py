@@ -109,7 +109,7 @@ _PATTERNS = [
         "short":          (
             "The ASN (856) or the invoice (810) states quantities in a different unit "
             "from the PO (850), and after conversion to the PO's unit, using each SKU's "
-            "own case pack, it disagrees with the order by more than one case. "
+            "own case pack, it disagrees with the order at all: the tolerance is 0 cases. "
             "The document counts look plausible — the units don't."
         ),
         "why":            (
@@ -117,9 +117,9 @@ _PATTERNS = [
             "means cases and the other means eaches. A 12-count case pack means the "
             "retailer ordered 288 units but received 24 — a 12× gap invisible without "
             "unit normalization. "
-            "Errors smaller than the tolerance pass silently: the check allows one "
-            "case per line, so a unit error under one case (one each over on a "
-            "12-count case is 1/12 of a case) is never flagged."
+            "Documents carry whole cases, so the check allows no gap: one each "
+            "over on a 12-count case (1/12 of a case) is flagged. Under the old "
+            "one-case tolerance it passed silently."
         ),
         "partners": [
             (_RETAILER_CAP,  "850 PO1 in CA (cases); 810 IT1 in EA (eaches) — eaches invoicing quirk"),
@@ -193,8 +193,8 @@ _PATTERNS = [
         ],
         "example": (
             f"{display_label('UNFI')}, SKU-GRANOLA-6PK, Jan 2023 – Feb 2026\n"
-            "856 ASNs shipped: 2,400 cases; 852 sell-through: 2,250 cases\n"
-            "→ gap 150 cases = 6.25% of purchases > 5% → 852_discrepancy\n"
+            "856 ASNs shipped: 2,400 eaches (in cases, converted); 852 sell-through: 2,250 eaches\n"
+            "→ gap 150 eaches = 6.25% of purchases > 5% → 852_discrepancy\n"
             "   (at 2,330 sold the gap is 2.9% → not flagged)"
         ),
     },

@@ -108,10 +108,12 @@ def test_missing_997_card_shows_rate_with_count(client, monkeypatch):
 
 # --- item 4: the methodology page says sub-tolerance errors pass silently ----
 
-def test_methodology_says_errors_smaller_than_the_tolerance_pass_silently(client):
+def test_methodology_says_one_each_over_is_flagged_at_0_cases(client):
+    # rule set 2026-12-06: tolerance 0 cases
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
     i = text.index("UoM Mismatch uom_mismatch")
-    assert "Errors smaller than the tolerance pass silently" in text[i:i + 1500]
+    assert "one each over on a 12-count case (1/12 of a case) is flagged" in text[i:i + 1500]
+    assert "Errors smaller than the tolerance pass silently" not in text
 
 
 def test_uom_card_no_longer_claims_the_invoice_leg_is_untested(client, monkeypatch):
@@ -125,7 +127,8 @@ def test_uom_card_no_longer_claims_the_invoice_leg_is_untested(client, monkeypat
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
     card = text[text.index("UoM Mismatch"):][:200]
     assert "not detectable at invoice level" not in card
-    assert "smaller errors pass silently" in card
+    assert "none on the ASN or invoice" in card
+    assert "smaller errors pass silently" not in card
 
 
 def test_methodology_states_the_852_window_and_5_percent_threshold(client):
@@ -182,9 +185,11 @@ def test_methodology_states_the_recall_matching_rule(client):
 
 # --- 2026-12-05 ruling: tolerance on screen; short pay as a second flag ------
 
-def test_dashboard_states_the_one_case_tolerance(client, fake_db):
+def test_dashboard_states_the_zero_case_tolerance(client, fake_db):
+    # rule set 2026-12-06: documents carry whole cases; tolerance 0 cases
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
-    assert "Quantity checks allow one case per line: a gap of one case or less passes silently." in text
+    assert "Quantity checks allow no gap: documents carry whole cases, so a line matches the order or is flagged." in text
+    assert "one case per line" not in text
 
 
 def test_methodology_states_short_pay_is_a_second_flag(client):
@@ -201,7 +206,7 @@ def test_852_card_shows_explained_and_unexplained_parts(client, monkeypatch):
     monkeypatch.setattr(db, "is_configured", lambda: True)
     monkeypatch.setattr(db, "query", q)
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
-    assert ("0 of 100 items over 5% unexplained. Sell-through minus ASN-shipped: +519,567 cases = "
+    assert ("0 of 100 items over 5% unexplained. Sell-through minus ASN-shipped: +519,567 eaches = "
             "+608,328 explained (orders already reported without an ASN) -88,761 unexplained.") in text
 
 

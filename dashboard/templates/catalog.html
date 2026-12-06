@@ -227,12 +227,13 @@
     for triage. Short pay is the exception (rule set 2026-12-05, before the rebuild it governs): it
     is a second flag, checked on every line that has an invoice and a payment, whatever its main
     status. A line keeps its one main status, so the other classes' counts do not move; an order
-    can be short-paid and short-shipped at once, and both now show. Quantity checks allow one case
-    per line: a gap of one case or less passes silently. A credit memo is netted against the invoice
+    can be short-paid and short-shipped at once, and both now show. Quantity checks allow no gap
+    (0 cases, rule set 2026-12-06): documents carry whole cases, so a line matches or is flagged. A credit memo is netted against the invoice
     it credits (rule set 2026-12-05): an invoiced quantity is the invoices' quantity minus the credit
     memos' quantity, so an original, its credit and a rebill count once. Mapping drift has no class of its own: a corrupted ASN item code leaves the PO
     line without its ASN, so it surfaces as missing ASN or quantity mismatch. The planted UoM
-    error (one each on an invoice) is under the one-case tolerance on both legs and never surfaces.
+    error (one each on an invoice) surfaces under the 0-case tolerance; under the old one-case
+    tolerance it never did.
   </p>
 
   <p class="recall-method" id="recall" style="font-size:13px;color:var(--text-secondary);margin-top:16px;max-width:720px;line-height:1.5;">

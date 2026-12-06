@@ -214,8 +214,8 @@ Explained and unexplained (rule set 2026-12-05, before the rebuild it governs): 
 
 ```
 Distributor A, SKU-GRANOLA-6PK, Jan 2023 – Feb 2026
-856 ASNs shipped: 2,400 cases   852 sell-through: 2,250 cases
-Gap 150 cases = 6.25% of purchases > 5% → 852_discrepancy
+856 ASNs shipped: 2,400 eaches   852 sell-through: 2,250 eaches
+Gap 150 eaches = 6.25% of purchases > 5% → 852_discrepancy
 (at 2,330 cases sold the gap is 70 = 2.9% → not flagged)
 ```
 
