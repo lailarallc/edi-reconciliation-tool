@@ -602,3 +602,13 @@ work.
 **Cause:** corpus/generator/base.py reads canonical orders ORDER BY po_date only (6,584 of 6,908 distributor and 10,121 of 10,124 Walmart orders share a date); lines and shipments have no ORDER BY. The corpus follows physical row order, which differs between production and a restored copy.
 
 **Next:** owner ruling on a deterministic sort (po_date, order_id; lines and shipments by order_id then key), then regenerate locally, new gate numbers, ask again.
+
+## 2026-12-05 (sort fix) — Generator reads in a fixed order; rehearsal on backup copy matches local
+
+**Did:** c843cca (pushed) on fix/misleading-figures: canonical reads sorted (orders po_date, order_id; lines order_id, sku; shipments order_id, ship_date, shipment_id) - the only six DB reads in the generator. tests/test_generator_determinism.py serves shuffled stored orders (failed 4/4 before the fix). Proof on two real DB copies (normal vs shuffled storage): ledger identical, all 100,072 documents identical by hash. Local regen into edi_marts_v4. Rehearsal: restored production backup (prodcheck_20261205) + canonical rows in a third shuffled order, production steps 1-3 mirrored (rename edi_raw -> edi_raw_prev, regenerate, build edi_marts_v2): ledger byte-identical, every count and dollar identical, fct_exceptions identical except the build timestamp. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205d/.
+
+**Result:** strict recall 100% every visible class (SNI 4,599 visible + 4 invisible; short pay 4,963; ONA 1,759; drift 1,353; 997 4,505; UoM n/a 3,009). 852: 8,392 visible lines all found, 2,173 invisible; 29 items cut, 23 above 5% all found, 6 below. Integration 41/41, unit 247 passed / 44 skipped.
+
+**New gate:** raw 850 77,480; 856 69,837; 810 77,664; 820 17,032; 852 36,619; 997 28,003; ledger 30,757. fct: ONA 9,173 ($3,408,237); qty 9,799 ($335,947); SNI 19 (-$76 signed, all over-invoiced); short pay 4,963 ($538,256); 852 23 ($446,819); missing_997 4,524. Total 28,501 rows, $4,729,183.
+
+**Next:** owner approval for production steps 1-6 against the new gate; recount production against edi_all_20261205.dump before step 1. Merge/deploy only on "merge it".
