@@ -665,6 +665,6 @@ work.
 
 **Did:** Dashboard cascade note fixed (short pay is a second flag, 283d01e). Production swap in one transaction: edi_marts → edi_marts_prev, edi_marts_v3 → edi_marts (26,688 / $4,877,038). Fast-forwarded main to 283d01e; Deploy to Fly.io and canonical-drift succeeded. Live check (built-in browser): $4.4M headline and every class count match GATE-UNITS.md; lifecycle 615.0K / 545.8K / 615.2K / 603.9K cases; no retailer name on /, /catalog, /lifecycle, /exceptions, /ack-status; Shipped vs. Invoiced Gap card shows $0 / 0 and its drill-downs return empty without error. Blog samples regenerated in true cases (PO-ART-000006, matched, verified against production edi_raw); held copies in superseded_20261205/.
 
-**State:** Kept: edi_marts_prev (live until today), edi_raw_prev, edi_marts_prev_20261205, edi_raw_prev_20261205, edi_marts_strict, backup edi_all_20261206.dump. Rollback if needed: one transaction edi_marts → edi_marts_v3, edi_marts_prev → edi_marts, plus a revert of 283d01e..ce... on main.
+**State:** Kept: edi_marts_prev (live until today), edi_raw_prev, edi_marts_prev_20261205, edi_raw_prev_20261205, edi_marts_strict, backup edi_all_20261206.dump. Rollback if needed: one transaction edi_marts → edi_marts_v3, edi_marts_prev → edi_marts, plus a revert of the merged range 518cd95..283d01e on main.
 
 **Next:** Owner ruling on the released blog samples. Later job L1 (more than one flag per line) not started.
