@@ -86,7 +86,7 @@ def _read_retailer_orders(cur, partner: str, retailer_id: str) -> list[Canonical
         SELECT order_id, po_number, po_date::text, total_units, total_value
         FROM raw.retailer_orders
         WHERE retailer_id = %s
-        ORDER BY po_date
+        ORDER BY po_date, order_id
         """,
         (retailer_id,),
     )
@@ -115,6 +115,7 @@ def _read_retailer_orders(cur, partner: str, retailer_id: str) -> list[Canonical
         SELECT order_id, sku, units_ordered, unit_price, line_total
         FROM raw.retailer_order_lines
         WHERE order_id = ANY(%s)
+        ORDER BY order_id, sku
         """,
         (order_ids,),
     )
@@ -133,6 +134,7 @@ def _read_retailer_orders(cur, partner: str, retailer_id: str) -> list[Canonical
                delivery_date::text, carrier, bol_number, units_shipped
         FROM raw.retailer_shipments
         WHERE order_id = ANY(%s)
+        ORDER BY order_id, ship_date, shipment_id
         """,
         (order_ids,),
     )
@@ -162,7 +164,7 @@ def _read_distributor_orders(cur, partner: str, distributor_id: str) -> list[Can
         SELECT order_id, po_number, po_date::text, total_units, total_value
         FROM raw.distributor_orders
         WHERE distributor_id = %s
-        ORDER BY po_date
+        ORDER BY po_date, order_id
         """,
         (distributor_id,),
     )
@@ -191,6 +193,7 @@ def _read_distributor_orders(cur, partner: str, distributor_id: str) -> list[Can
         SELECT order_id, sku, units_ordered, unit_price, line_total
         FROM raw.distributor_order_lines
         WHERE order_id = ANY(%s)
+        ORDER BY order_id, sku
         """,
         (order_ids,),
     )
@@ -209,6 +212,7 @@ def _read_distributor_orders(cur, partner: str, distributor_id: str) -> list[Can
                delivery_date::text, carrier, units_shipped
         FROM raw.distributor_shipments
         WHERE order_id = ANY(%s)
+        ORDER BY order_id, ship_date, shipment_id
         """,
         (order_ids,),
     )
