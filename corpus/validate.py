@@ -122,6 +122,8 @@ class ClassRecall:
     hits: int = 0
     misses: int = 0
     found_as: dict[str, int] = field(default_factory=dict)   # mart classes a hit landed in
+    hidden_behind: dict[str, int] = field(default_factory=dict)  # flags on an unflagged plant's PO
+    misses_shared: int = 0   # misses whose PO also carries another planted error
 
     @property
     def recall(self) -> float:
@@ -366,6 +368,8 @@ def validate(
     for cls in EXPECTED_SURFACE:
         result.class_recall[cls] = ClassRecall(ledger_class=cls)
 
+    planted_on: dict[tuple[str, str], int] = defaultdict(int)   # (partner, PO) -> plants
+    missed: list[tuple[str, str, set[str]]] = []                 # (class, partner, POs)
     for entry in ledger_entries:
         disc_class = entry["discrepancy_class"]
         rule = EXPECTED_SURFACE[disc_class]
@@ -400,6 +404,8 @@ def validate(
             for po in pos:
                 found |= by_po.get((pid, po), set()) & rule.acceptable
 
+        for po in pos:
+            planted_on[(pid, po)] += 1
         first_po = min(pos) if pos else None
         if rule.may_be_invisible and not rule.acceptable:
             cr.invisible += 1
@@ -416,13 +422,20 @@ def validate(
             ok, invisible = True, False
         elif rule.may_be_invisible and pos:
             # SNI with delta at or under tolerance: silent by design.  Only an
-            # entry that resolved to its PO may be excused this way.
+            # entry that resolved to its PO may be excused this way.  Record
+            # what the PO is flagged as instead: each line shows one status.
             cr.invisible += 1
+            behind: set[str] = set()
+            for po in pos:
+                behind |= by_po.get((pid, po), set())
+            key = " + ".join(sorted(behind))
+            cr.hidden_behind[key] = cr.hidden_behind.get(key, 0) + 1
             ok, invisible = True, True
         else:
             cr.visible += 1
             cr.misses += 1
             result.passed = False
+            missed.append((disc_class, pid, pos))
             ok, invisible = False, False
         result.entry_results.append(EntryResult(
             ledger_class=disc_class, partner=partner, isa_control_number=isa,
@@ -430,6 +443,9 @@ def validate(
             found_mart_classes=frozenset(found), passed=ok,
         ))
 
+    for disc_class, pid, pos in missed:
+        if any(planted_on[(pid, po)] > 1 for po in pos):
+            result.class_recall[disc_class].misses_shared += 1
     return result
 
 
@@ -440,6 +456,17 @@ def validate(
 # Why a planted class is found under a different mart class, one line each.
 _FOUND_AS_WHY = {
     ("shipped-not-invoiced", "qty_mismatch"): "the quantity check runs first",
+}
+
+
+# The flag that hides a planted class on its line, and why (one status per line).
+_HIDDEN_BY = {
+    "shipped-not-invoiced": ("uom_mismatch", "a", "the UoM check runs first"),
+    "uom-mismatch": ("ordered_not_asnd", "an", "the line has no ASN"),
+}
+# Why planted errors of a class are missed.
+_MISS_WHY = {
+    "mapping-drift": "two planted errors on one line of a split shipment",
 }
 
 
@@ -464,6 +491,26 @@ def _found_as_notes(vr: ValidationResult) -> list[str]:
         why = _FOUND_AS_WHY.get((cls, top))
         notes.append(f"  Note: planted {cls} errors are found as {_mart_name(top)} ({parts})"
                      + (f": {why}." if why else "."))
+    for cls in _CLASS_ORDER:
+        cr = vr.class_recall.get(cls)
+        if not cr or not cr.hidden_behind or cls not in _HIDDEN_BY:
+            continue
+        hider, article, why = _HIDDEN_BY[cls]
+        hidden = sum(n for k, n in cr.hidden_behind.items() if hider in k.split(" + "))
+        rest = sum(cr.hidden_behind.values()) - hidden
+        notes.append(f"  Note: {hidden:,} planted {cls} errors are hidden behind "
+                     f"{article} {_mart_name(hider)} flag on their PO: "
+                     f"each line shows one status, "
+                     f"and {why}."
+                     + (f" {rest:,} more show no flag that would hide them." if rest else ""))
+    for cls in _CLASS_ORDER:
+        cr = vr.class_recall.get(cls)
+        if not cr or not cr.misses:
+            continue
+        why = _MISS_WHY.get(cls) if cr.misses_shared == cr.misses else None
+        notes.append(f"  Note: {cr.misses:,} planted {cls} errors are missed ({cr.hits:,} of "
+                     f"{cr.visible:,} found); {cr.misses_shared:,} of them sit on a PO that carries "
+                     f"another planted error" + (f": {why}." if why else "."))
     return notes
 
 

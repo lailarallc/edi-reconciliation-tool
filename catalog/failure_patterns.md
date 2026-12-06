@@ -284,6 +284,9 @@ Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks ever
 - A missing 997 is never planted on an ASN that another planted error removed: with the ASN gone there is nothing left to show as unacknowledged.
 - 852 cuts (rule set 2026-12-05, before the run it governs): planted per item, since the check is per item. An item is cut at the planting rate, by a size drawn between 2% and 15% of its sell-through, on every 852 line for that item. Cuts above the 5% line count toward recall. Cuts at or below it are expected-invisible and counted separately: a gap under 5% cannot be told apart from stock still in the pipeline. The 5% line is not lowered.
 
+- One status per line (owner ruling 2026-12-06): a planted error whose line already carries a flag that is checked first shows only that flag. The recall table counts it as invisible, not missed, and a note names the flag that hides it: a planted overshipment behind a UoM flag (the UoM check runs first), a planted UoM error behind Ordered, Not ASN'd (the line has no ASN). Showing more than one flag per line is a later job.
+- Misses are reported as misses, with their cause (owner ruling 2026-12-06). A miss whose PO also carries another planted error is named as such. The mapping-drift misses are two planted errors on one line of the retailer's split shipments: a UoM error shows instead of the drift, or an overshipment cancels it. Nothing is replanted and the rule is not changed to clear them.
+
 Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
 
 ## Units and quantity tolerance (rule set 2026-12-06, before any count under it was seen)

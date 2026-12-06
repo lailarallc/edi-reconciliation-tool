@@ -260,3 +260,42 @@ def test_no_found_as_note_when_a_class_is_found_as_itself():
     docs = {("UNFI", 7, "000002009"): {"pos": {"DPO-UNFI-001407"}, "sku": None}}
     r = validate(entries, [_row("short_pay", partner="UNFI", po="DPO-UNFI-001407")], docs)
     assert "Note:" not in format_report(r)
+
+
+# --- hidden-behind and miss notes (owner ruling 2026-12-06) -------------------
+
+def test_recall_table_says_sni_plants_hidden_behind_a_uom_flag():
+    from corpus.validate import format_report
+    entries = [_entry("shipped-not-invoiced", partner="unfi", isa="000002009", batch=7, doc_type="856"),
+               _entry("shipped-not-invoiced", partner="unfi", isa="000002011", batch=7, doc_type="856")]
+    docs = {("UNFI", 7, "000002009"): {"pos": {"DPO-UNFI-001407"}, "sku": None},
+            ("UNFI", 7, "000002011"): {"pos": {"DPO-UNFI-001409"}, "sku": None}}
+    mart = [_row("uom_mismatch", partner="UNFI", po="DPO-UNFI-001407"),
+            _row("short_pay", partner="UNFI", po="DPO-UNFI-001409")]
+    r = validate(entries, mart, docs)
+    assert r.class_recall["shipped-not-invoiced"].invisible == 2 and r.passed
+    assert ("Note: 1 planted shipped-not-invoiced errors are hidden behind a uom mismatch flag "
+            "on their PO: each line shows one status, and the UoM check runs first. "
+            "1 more show no flag that would hide them.") in format_report(r)
+
+
+def test_recall_table_names_the_cause_of_a_miss_that_shares_its_po():
+    from corpus.validate import format_report
+    entries = [_entry("mapping-drift", partner="walmart", isa="000001004", batch=3, doc_type="856"),
+               _entry("uom-mismatch", partner="walmart", isa="000001005", batch=3, doc_type="810")]
+    docs = {("WALMARTUS", 3, "000001004"): {"pos": {"PO-ART-004452"}, "sku": None},
+            ("WALMARTUS", 3, "000001005"): {"pos": {"PO-ART-004452"}, "sku": None}}
+    r = validate(entries, [_row("uom_mismatch", partner="WALMARTUS", po="PO-ART-004452")], docs)
+    assert not r.passed and r.class_recall["mapping-drift"].misses == 1
+    assert ("Note: 1 planted mapping-drift errors are missed (0 of 1 found); 1 of them sit on a PO "
+            "that carries another planted error: two planted errors on one line of a split "
+            "shipment.") in format_report(r)
+
+
+def test_a_miss_alone_on_its_po_gets_no_cause():
+    from corpus.validate import format_report
+    entries = [_entry("mapping-drift", partner="walmart", isa="000001004", batch=3, doc_type="856")]
+    docs = {("WALMARTUS", 3, "000001004"): {"pos": {"PO-ART-004452"}, "sku": None}}
+    rep = format_report(validate(entries, [], docs))
+    assert "0 of them sit on a PO that carries another planted error." in rep
+    assert "split shipment" not in rep

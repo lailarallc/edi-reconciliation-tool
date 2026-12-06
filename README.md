@@ -11,7 +11,7 @@ EDI acknowledgments confirm that documents arrived; nobody checks that their con
 - Generates a synthetic X12 corpus for three trading partners (Walmart, UNFI, KeHE) from Cinderhaven canonical orders, injects controlled discrepancies, and records each injection in a ledger
 - Parses 850/856/810/820/852/997 documents into Postgres staging tables
 - Matches documents across the PO lifecycle via multi-path key resolution in dbt, then surfaces content mismatches as dollar-ranked exceptions
-- Validates matching-engine recall against the injected-discrepancy ledger — the pipeline proves it catches what it planted
+- Validates matching-engine recall against the injected-discrepancy ledger — every planted error is checked, and the ones it misses are reported with their cause
 - Serves a FastAPI dashboard: exception queue, 997 acknowledgment status, D3 PO lifecycle visual, and a failure-pattern catalog covering 7 exception classes
 
 ![Exception Dashboard](screenshots/Exception_Dashboard.png)

@@ -241,3 +241,8 @@ This preserves the history of why something is the way it is.
 - **Why:** The order data is in eaches, priced per each; the generator wrote them as cases, so every document quantity was 6-24 times too high and every case price was an each price. In true cases every line is whole, and a one-case allowance passes a two-case order that arrives half short. Stated in catalog/failure_patterns.md ("Units and quantity tolerance") before any count under it was seen.
 - **Scope:** corpus/generator partners and injector (overshipment drawn in eaches as before, rounded up to whole cases); dbt var `tolerance_qty_cases` default 0; int_852_match converts cases to eaches; fct_exceptions prices the 852 gap per each. Every gate reports counts at 0 and 1 case.
 - **Do not:** Write canonical eaches as cases. Change the tolerance after seeing counts; any change is a new ruling, recorded before the run.
+
+### 2026-12-06 — Recall misses stay misses, reported with their cause; hidden plants named by the flag that hides them (Shawn's ruling)
+- **Why:** 7 mapping-drift plants are missed (1,353 of 1,360 found), each sitting on one line of a split shipment with a second planted error. Replanting or changing the rule to clear them would be post-hoc tuning; a score with a real, explained miss is more believable than 100%. The "catches what it planted" claim is withdrawn.
+- **Scope:** corpus/validate.py recall notes (hidden-behind counts and miss causes, counted from the run); README; methodology on /catalog and in catalog/failure_patterns.md. More than one flag per line is logged in PLAN.md (L1) as a later job.
+- **Do not:** Replant, reseed or change a detection rule to clear the misses. Do not claim every planted error is found.
