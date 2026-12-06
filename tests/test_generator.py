@@ -498,3 +498,36 @@ def test_no_missing_997_is_planted_on_a_removed_asn(seed):
     for e in res.ledger.entries():
         if e.discrepancy_class == DiscrepancyClass.MISSING_ACK_997:
             assert int(e.isa_control_number) - 1 not in removed
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_852_cuts_are_per_item_between_2_and_15_percent(seed):
+    """Ruling 2026-12-05: an item is cut on every 852 line by one size in
+    [2%, 15%], so its lifetime gap is that size."""
+    import re
+    from corpus.generator.injector import Injector, item_cut_852
+    from corpus.generator.partners.kehe import KeheGenerator
+    skus = [(f"CHP-AS-{i:03d}", 48 + 24 * i, 8.0) for i in range(1, 11)]
+    orders = [_make_order(f"RO-{i:03d}", "kehe", "DIST-KEHE", f"DPO-KEHE-{i:06d}", skus=skus,
+                          units_shipped=sum(q for _, q, _ in skus)) for i in range(1, 9)]
+    clean = KeheGenerator().generate(orders, seed=1)
+    za = lambda docs: [(m[0], int(m[1])) for d in docs for m in
+                       re.findall(r"^LIN\*\d+\*IN\*([^~]+)~\nZA\*S\*(\d+)\*", d, re.M)]
+    before, after = za(clean.documents["852"]), None
+    res = Injector().inject(clean, rate=0.5, seed=seed)
+    after = za(res.documents["852"])
+    tot_b, tot_a = {}, {}
+    for (s, q), (s2, q2) in zip(before, after):
+        assert s == s2
+        tot_b[s] = tot_b.get(s, 0) + q
+        tot_a[s] = tot_a.get(s, 0) + q2
+    entries = [e for e in res.ledger.entries() if e.discrepancy_class == DiscrepancyClass.DISCREPANCY_852]
+    for s in tot_b:
+        pct = item_cut_852("kehe", s, 0.5)
+        if pct is None:
+            assert tot_a[s] == tot_b[s]
+        else:
+            assert 0.02 <= pct <= 0.15
+            assert abs((tot_b[s] - tot_a[s]) - pct * tot_b[s]) <= sum(1 for x, _ in before if x == s)
+            mine = [e for e in entries if f"sku={s};" in e.field_path]
+            assert mine and all(f"item_cut_pct={pct:.4f}" in e.field_path for e in mine)

@@ -247,25 +247,59 @@ def _inject_mapping_drift(
     return out
 
 
+# 852 cut sizes (ruling 2026-12-05): drawn per item across this range, so some
+# sit above the matching engine's 5% line and some below it.
+_852_CUT_RANGE = (0.02, 0.15)
+
+
+def item_cut_852(partner: str, sku: str, rate: float) -> float | None:
+    """The planted 852 cut for one item, as a share of its sell-through, or None.
+
+    Fixed per (partner, sku) and independent of the batch, so every 852 line
+    for a cut item is cut by the same share and the item's lifetime gap (the
+    852 check's grain) equals it.
+    """
+    r = random.Random(f"852-cut:{partner}:{sku}")
+    if r.random() >= rate:
+        return None
+    return round(r.uniform(*_852_CUT_RANGE), 4)
+
+
 def _inject_852_discrepancy(
     docs: list[str], rng: random.Random, rate: float, ledger, partner: str,
 ) -> list[str]:
     out = []
     for doc in docs:
+        # The per-document draws of the old planting are still made, so the
+        # shared rng reaches the 997 step in the same state: every other plant
+        # is unchanged.
         if rng.random() < rate:
-            doc, delta = _reduce_za(doc, rng)
-            if delta > 0:
-                ledger.record(DiscrepancyEntry(
-                    partner=partner,
-                    doc_type="852",
-                    isa_control_number=_isa_ctrl(doc),
-                    field_path="ZA.quantity_sold",
-                    expected_value=str(_get_za_qty(doc) + delta),
-                    actual_value=str(_get_za_qty(doc)),
-                    discrepancy_class=DiscrepancyClass.DISCREPANCY_852,
-                    dollar_impact=0.0,
-                ))
-        out.append(doc)
+            rng.uniform(0.10, 0.30)
+        lines = doc.split("\n")
+        sku = None
+        for i, seg in enumerate(lines):
+            if seg.startswith("LIN*"):
+                sku = seg.rstrip("~").split("*")[3]
+            elif seg.startswith("ZA*") and sku:
+                pct = item_cut_852(partner, sku, rate)
+                f = seg.rstrip("~").split("*")
+                orig = int(f[2])
+                delta = round(orig * pct) if pct else 0
+                if delta > 0:
+                    f[2] = str(orig - delta)
+                    lines[i] = "*".join(f) + "~"
+                    ledger.record(DiscrepancyEntry(
+                        partner=partner,
+                        doc_type="852",
+                        isa_control_number=_isa_ctrl(doc),
+                        field_path=f"ZA.quantity_sold[sku={sku};item_cut_pct={pct:.4f}]",
+                        expected_value=str(orig),
+                        actual_value=str(orig - delta),
+                        discrepancy_class=DiscrepancyClass.DISCREPANCY_852,
+                        dollar_impact=0.0,
+                    ))
+                sku = None
+        out.append("\n".join(lines))
     return out
 
 
@@ -512,31 +546,3 @@ def _corrupt_lin_sku(doc: str) -> tuple[str, bool]:
                 lines[i] = "*".join(f) + "~"
                 return "\n".join(lines), True
     return doc, False
-
-
-def _reduce_za(doc: str, rng: random.Random) -> tuple[str, int]:
-    """Reduce first ZA sell-through quantity by 10–30%. Returns (doc, delta)."""
-    lines = doc.split("\n")
-    for i, seg in enumerate(lines):
-        if seg.startswith("ZA*"):
-            f = seg.rstrip("~").split("*")
-            try:
-                orig = int(f[2])
-                delta = max(1, int(orig * rng.uniform(0.10, 0.30)))
-                f[2] = str(orig - delta)
-                lines[i] = "*".join(f) + "~"
-                return "\n".join(lines), delta
-            except (IndexError, ValueError):
-                pass
-    return doc, 0
-
-
-def _get_za_qty(doc: str) -> int:
-    for seg in doc.split("\n"):
-        if seg.startswith("ZA*"):
-            f = seg.rstrip("~").split("*")
-            try:
-                return int(f[2])
-            except (IndexError, ValueError):
-                pass
-    return 0
