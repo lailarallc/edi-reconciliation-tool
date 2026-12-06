@@ -178,3 +178,16 @@ def test_methodology_states_the_recall_matching_rule(client):
                    "A row for a different partner, batch, PO or item does not count",
                    "No detection check is changed after the numbers are seen"):
         assert phrase in rule, phrase
+
+
+# --- 2026-12-05 ruling: tolerance on screen; short pay as a second flag ------
+
+def test_dashboard_states_the_one_case_tolerance(client, fake_db):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert "Quantity checks allow one case per line: a gap of one case or less passes silently." in text
+
+
+def test_methodology_states_short_pay_is_a_second_flag(client):
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
+    assert "it is a second flag, checked on every line that has an invoice and a payment" in text
+    assert "the other classes' counts do not move" in text

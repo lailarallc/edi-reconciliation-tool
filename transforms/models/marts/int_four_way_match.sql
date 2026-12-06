@@ -22,7 +22,8 @@
 --   asnd_not_invoiced   — ASN present but no invoice for this PO/SKU
 --   shipped_not_invoiced— shipped qty > invoiced qty beyond tolerance
 --   invoiced_not_paid   — invoice present but no remittance payment
---   short_pay           — paid_amount < invoice_amount beyond tolerance
+--   short_pay           — paid_amount < invoice_amount beyond tolerance (main status
+--                         only when nothing earlier fails; see is_short_pay)
 --   uom_mismatch        — ordered vs shipped (856 leg) or ordered vs invoiced
 --                         (810 leg) outside tolerance, where that document's
 --                         UoM differs from the PO's. uom_leg says which.
@@ -191,7 +192,15 @@ final as (
                  and abs(ordered_qty - invoiced_qty_normalized) > {{ qty_tol }}
                  and invoiced_uom is not null and invoiced_uom != po_uom
                 then '810'
-        end                                                      as uom_leg
+        end                                                      as uom_leg,
+
+        -- Short pay as a second flag (owner ruling 2026-12-05): checked on every
+        -- line with an invoice and a payment, whatever match_status says. The
+        -- cascade above is unchanged, so every other class's count is unchanged;
+        -- a short pay hidden behind an earlier status now still surfaces.
+        coalesce(has_invoice and has_payment
+                 and abs(coalesce(invoice_amount, 0) - coalesce(paid_amount, 0)) > {{ dollar_tol }},
+                 false)                                          as is_short_pay
 
     from joined
 )

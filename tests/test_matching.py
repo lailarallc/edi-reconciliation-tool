@@ -427,6 +427,27 @@ class TestFctExceptions:
         assert dups == 0, \
             f"Found {dups} (partner_id, invoice_number) pairs with multiple short_pay rows — indicates N× double-counting"
 
+    def test_short_pay_rows_equal_short_paid_invoices(self):
+        """Short pay is a second flag (ruling 2026-12-05): one row per invoice
+        with any flagged line, whatever that line's main status."""
+        flagged = _scalar("""select count(*) from (select distinct partner_id, invoice_number
+                             from edi_marts.int_four_way_match where is_short_pay) x""")
+        rows = _scalar("select count(*) from edi_marts.fct_exceptions where exception_class = 'short_pay'")
+        assert rows == flagged
+
+    def test_short_pay_is_found_behind_an_earlier_status(self):
+        """A line paid short and also failing an earlier check still flags short pay."""
+        hidden = _scalar("""select count(*) from edi_marts.int_four_way_match
+                            where is_short_pay and match_status <> 'short_pay'""")
+        assert hidden > 0
+
+    def test_other_class_counts_follow_the_main_status_only(self):
+        """The second flag must not move any other class: each equals its main-status count."""
+        for cls in ("ordered_not_asnd", "shipped_not_invoiced", "uom_mismatch", "qty_mismatch"):
+            fct = _scalar(f"select count(*) from edi_marts.fct_exceptions where exception_class = '{cls}'")
+            fw = _scalar(f"select count(*) from edi_marts.int_four_way_match where match_status = '{cls}'")
+            assert fct == fw, cls
+
     def test_chargeback_classes_have_dispute_anchor(self):
         """ordered_not_asnd, shipped_not_invoiced, uom_mismatch, qty_mismatch must
         have a non-null dispute_date_anchor now that date columns are wired."""

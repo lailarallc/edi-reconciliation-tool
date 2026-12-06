@@ -98,6 +98,11 @@
     </div>
     {% endfor %}
   </div>
+  <p class="tolerance-note" style="font-size:12px;color:var(--text-secondary);margin-top:12px;max-width:720px;line-height:1.5;">
+    Quantity checks allow one case per line: a gap of one case or less passes silently.
+    Short pay is counted on every invoice paid short, even when the line also has an earlier problem.
+    <a href="/catalog#recall" style="color:var(--navy);">See methodology</a>
+  </p>
   {% else %}
   <div class="empty-state">
     <div class="empty-state__title">No exceptions found</div>

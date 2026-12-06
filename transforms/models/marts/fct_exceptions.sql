@@ -113,7 +113,8 @@ short_pay as (
     left join latest_payment lp
         on lp.partner_id         = f.partner_id
        and lp.rmr_invoice_number = f.invoice_number
-    where f.match_status = 'short_pay'
+    -- second flag, not match_status: a short pay behind an earlier status still counts
+    where f.is_short_pay
     order by f.partner_id, f.invoice_number, f.sku
 ),
 
