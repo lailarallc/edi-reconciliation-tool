@@ -612,3 +612,15 @@ work.
 **New gate:** raw 850 77,480; 856 69,837; 810 77,664; 820 17,032; 852 36,619; 997 28,003; ledger 30,757. fct: ONA 9,173 ($3,408,237); qty 9,799 ($335,947); SNI 19 (-$76 signed, all over-invoiced); short pay 4,963 ($538,256); 852 23 ($446,819); missing_997 4,524. Total 28,501 rows, $4,729,183.
 
 **Next:** owner approval for production steps 1-6 against the new gate; recount production against edi_all_20261205.dump before step 1. Merge/deploy only on "merge it".
+
+## 2026-12-05 (production) — Steps 1-6 done; new figures live; deploy waits for "merge it"
+
+**Did (branch fix/misleading-figures, pushed):** 84d9edd dashboard label "Shipped vs. Invoiced Gap", rows say (over-invoiced) or (under-billed); class key, model, figures unchanged (owner ruling, fix A). 9988f87 validator recall tables name the mart class a planted class is found as, counted from the run ("planted shipped-not-invoiced errors are found as quantity mismatch (4,590 ...): the quantity check runs first"). Unit 251 passed / 44 skipped; integration 41/41. Local screen check: the 19 gap rows show "National mass retailer", all (over-invoiced), no "Walmart" on /, /catalog, /lifecycle, /exceptions.
+
+**Production:** recount matched edi_all_20261205.dump 30/30; canonical raw hashes match local. Step 1 edi_raw -> edi_raw_prev. Step 2 regenerated: raw counts on gate, ledger byte-identical to local. Step 3 dbt build edi_marts_v2 70/70. Step 4 gate: every count and dollar on gate; fct_exceptions rows identical to local except build timestamp; strict recall report identical to local, PASSED. Step 5 swap in one transaction (edi_marts -> edi_marts_prev, edi_marts_v2 -> edi_marts). Step 6 live page: Total Exposure $4.3M, ONA $3.4M / 9,173, gap $75.53 / 19, short pay $538.3K / 4,963, qty $335.9K / 9,799, 852 $446.8K / 23, 997 4,524. Live code is still the old deploy, so the card reads "Shipped, Not Invoiced" until merge. Tunnel closed. Kept: edi_raw_prev, edi_marts_prev, edi_marts_strict. Ledger: C:/Users/mssha/backups/edi-reconciliation-tool/prod_20261205/.
+
+**Rollback if needed:** in one transaction rename edi_marts -> edi_marts_v2, edi_marts_prev -> edi_marts; raw: drop the 6 new edi_raw tables, rename edi_raw_prev -> edi_raw. Last resort: pg_restore edi_all_20261205.dump.
+
+**Found, not fixed:** (1) /api/catalog/drilldown and /api/lifecycle/drilldown return 500 on real data (Decimal dollar_impact left in the JSON rows); also on the unchanged code. (2) Live /catalog: "Walmart — High deduction volume ..." sits directly before "Example 810 invoice NMR-INV-055: $1,140.00" (dashboard/routes/catalog.py partner patterns); real retailer name beside a dollar figure. (3) Negative amounts render "$-2.60".
+
+**Next:** owner "merge it" for step 7 (merge + deploy). Owner rulings on the three findings. Blog sample exports and final report (original brief steps 5-6) still owed.
