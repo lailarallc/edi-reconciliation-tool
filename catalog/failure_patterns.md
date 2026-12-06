@@ -58,7 +58,7 @@ Shipped-not-invoiced is an underbilling event. The supplier absorbs the cost of 
 
 ### How it surfaces in X12
 
-The engine compares `shipped_qty_normalized` (from 856, UoM-normalized) against `invoiced_qty_normalized` (from 810). Divergences beyond the configured tolerance (default: ±1%) flag as `shipped_not_invoiced`.
+The engine compares `shipped_qty_normalized` (from 856, UoM-normalized) against `invoiced_qty_normalized` (from 810). Divergences beyond the quantity tolerance (dbt variable `tolerance_qty_cases`, 0 cases since 2026-12-06) flag as `shipped_not_invoiced`.
 
 ### Partner patterns in the synthetic corpus
 
@@ -123,7 +123,7 @@ The engine matches 820 remittance records to 810 invoices via `invoice_number` r
 
 ### What it is
 
-The 856 ASN or the 810 invoice states a line in a different unit of measure from the 850 PO, and after conversion to the PO's unit the quantity disagrees with the order by more than the one-case tolerance. Conversion uses each SKU's case pack from the `sku_case_packs.csv` seed. Errors smaller than the tolerance pass silently: one each over on a 12-count case is 1/12 of a case and is never flagged.
+The 856 ASN or the 810 invoice states a line in a different unit of measure from the 850 PO, and after conversion to the PO's unit the quantity disagrees with the order by more than the quantity tolerance (0 cases since 2026-12-06; see "Units and quantity tolerance" below). Conversion uses each SKU's case pack from the `sku_case_packs.csv` seed. With a 0-case tolerance, one each over on a 12-count case (1/12 of a case) is flagged.
 
 ### Why it matters
 
@@ -276,15 +276,32 @@ Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks ever
 - 852 gap: partner and item. The check is a lifetime total per item, so it has no PO or batch of its own; the item is the one on the planted 852 line.
 - Missing 997: partner, batch and the acknowledged document (the generator numbers each 997 one above the document it acknowledges).
 - A row for a different partner, batch, PO or item does not count. Nothing falls back to "some row of this class exists".
-- Planted UoM errors (one each on an invoice) are under the one-case tolerance and are expected not to surface.
+- Planted UoM errors (one each on an invoice): under the 0-case tolerance (2026-12-06) they are above the tolerance and expected to surface as `uom_mismatch`. Under the old one-case tolerance they were expected not to surface.
 
 - Short pay (rule set 2026-12-05, before the rebuild it governs): a second flag beside the line's one main status, checked on every line with an invoice and a payment. The main statuses and their counts are unchanged; only short pay can rise.
-- Quantity checks allow one case per line. Planted shipped-quantity errors are at least two cases, so each is above the tolerance.
+- Quantity checks allow 0 cases per line (2026-12-06; one case before). Planted shipped-quantity errors are at least one whole case, so each is above the tolerance.
 - Credit memos (rule set 2026-12-05): an invoiced quantity is net of credit memos, so an original invoice, its credit and a rebill count once.
 - A missing 997 is never planted on an ASN that another planted error removed: with the ASN gone there is nothing left to show as unacknowledged.
 - 852 cuts (rule set 2026-12-05, before the run it governs): planted per item, since the check is per item. An item is cut at the planting rate, by a size drawn between 2% and 15% of its sell-through, on every 852 line for that item. Cuts above the 5% line count toward recall. Cuts at or below it are expected-invisible and counted separately: a gap under 5% cannot be told apart from stock still in the pipeline. The 5% line is not lowered.
 
 Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
+
+## Units and quantity tolerance (rule set 2026-12-06, before any count under it was seen)
+
+**What was wrong.** The order data is in eaches, priced per each. Until 2026-12-06 the generator wrote those eaches into the documents as cases (`CA`) at the each price. Every quantity on the 850, 856 and 852, and on the distributors' 810s, was 6, 12 or 24 times too high, and every "case" price was really an each price. The national mass retailer's 810 multiplied by the case pack again. Dollar totals were right; quantities were not.
+
+**What the documents now say.**
+- 850: cases = eaches ÷ the SKU's case pack, at a case price = each price × case pack. Every order line in the data divides into whole cases, and line dollars are unchanged to the cent.
+- 856: the shipped eaches are spread over the lines as before, then stated in whole cases, rounded to the nearest case. A warehouse ships whole cases.
+- 810: distributors bill cases at the case price. The national mass retailer bills eaches at the each price (its real practice).
+- 852: sell-through stays in eaches, now labelled `EA`. The 852 check converts shipped and ordered cases to eaches before comparing.
+- 820: dollars only; unchanged.
+
+**Quantity tolerance: 0 cases.** The tolerance was one case and had not moved since the first run. It now moves, for this reason: with quantities in true cases, every line is a whole number of cases, and one case is 6 to 24 eaches. A one-case allowance would pass a two-case order that arrives half short. At 0 cases a line either matches the order in whole cases or it is flagged. The dollar tolerance stays at $5.
+
+**Both tolerances are reported.** Every exception count is reported at 0 cases (the rule) and at 1 case (the old rule), so the difference shows exactly what a one-case allowance would have hidden. Neither figure is tuned after it is seen.
+
+**Planted errors.** The placement rules and rates are unchanged. A planted overshipment is drawn in eaches as before (at least two eaches, up to a fifth of the line) and then rounded up to whole cases, so it is at least one case. Short pay ($50–$500), 852 cuts (2–15%), missing 997s and removed ASNs are unit-free and unchanged. A planted UoM error stays one each on the retailer's invoice.
 
 ## Dispute window summary
 

@@ -236,3 +236,8 @@ This preserves the history of why something is the way it is.
 - **Why:** The old validator credited 852/997 entries and unresolved ISAs to any partner's row, and resolved ISA numbers across generator chunks where they recur, so its recall could not fail. The post's "six of seven kinds found" rests on that number.
 - **Scope:** corpus/validate.py `validate` (strict) vs `validate_legacy` (reported beside it); 852 on partner + item; 997 on partner + batch + acknowledged document (997 ISA − 1). Rule stated on /catalog (fa49e21) before the validator changed.
 - **Do not:** Reintroduce a partner-level fallback, or change any detection check after seeing recall numbers.
+
+### 2026-12-06 — Documents carry true cases; quantity tolerance 0 cases, reported beside 1 case (Shawn's rulings)
+- **Why:** The order data is in eaches, priced per each; the generator wrote them as cases, so every document quantity was 6-24 times too high and every case price was an each price. In true cases every line is whole, and a one-case allowance passes a two-case order that arrives half short. Stated in catalog/failure_patterns.md ("Units and quantity tolerance") before any count under it was seen.
+- **Scope:** corpus/generator partners and injector (overshipment drawn in eaches as before, rounded up to whole cases); dbt var `tolerance_qty_cases` default 0; int_852_match converts cases to eaches; fct_exceptions prices the 852 gap per each. Every gate reports counts at 0 and 1 case.
+- **Do not:** Write canonical eaches as cases. Change the tolerance after seeing counts; any change is a new ruling, recorded before the run.
