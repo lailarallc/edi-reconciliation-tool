@@ -276,6 +276,9 @@ Rule set 2026-12-04, before the run it governs. `corpus/validate.py` checks ever
 - A row for a different partner, batch, PO or item does not count. Nothing falls back to "some row of this class exists".
 - Planted UoM errors (one each on an invoice) are under the one-case tolerance and are expected not to surface.
 
+- Short pay (rule set 2026-12-05, before the rebuild it governs): a second flag beside the line's one main status, checked on every line with an invoice and a payment. The main statuses and their counts are unchanged; only short pay can rise.
+- Quantity checks allow one case per line. Planted shipped-quantity errors are at least two cases, so each is above the tolerance.
+
 Recall is reported per planted class under the previous rule and this one, side by side. No detection check is changed after the numbers are seen.
 
 ## Dispute window summary
