@@ -243,6 +243,32 @@ def get_997_rate(date_start: str = "", date_end: str = "") -> dict[str, Any] | N
         raise
 
 
+def get_852_split() -> dict[str, Any] | None:
+    """The 852 gap in cases, split into explained and unexplained (ruling
+    2026-12-05). Explained: units on order lines already reported as having
+    no ASN. Signed sums (sell-through minus ASN-shipped), so the two parts add
+    up to the gap. Lifetime per item, so no date filter."""
+    if not db.is_configured():
+        return None
+    try:
+        rows = db.query(f"""
+            select count(*)                                      as items,
+                   count(*) filter (where has_discrepancy)       as flagged,
+                   coalesce(sum(delta_qty), 0)                   as gap,
+                   coalesce(sum(explained_qty), 0)               as explained,
+                   coalesce(sum(unexplained_qty), 0)             as unexplained
+            from {_SCHEMA}.int_852_match
+        """)
+        if not rows or not rows[0]["items"]:
+            return None
+        r = rows[0]
+        return {"item_count": int(r["items"]),
+                **{k: int(r[k]) for k in ("flagged", "gap", "explained", "unexplained")}}
+    except Exception:
+        logger.exception("get_852_split query failed")
+        raise
+
+
 def get_exceptions(
     partner: str = "",
     exception_class: str = "",

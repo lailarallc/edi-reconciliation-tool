@@ -17,6 +17,13 @@
 -- |delta| exceeds tolerance_852_pct (default 5%) of lifetime shipped
 -- (the distributor's purchases). Until then any nonzero delta flagged,
 -- so all 100 items did. Sell-through with nothing shipped always flags.
+--
+-- Explained and unexplained (ruling 2026-12-05, stated on /catalog first):
+-- explained_qty = units on order lines this tool already reports as having
+-- no ASN (ordered_not_asnd: a removed ASN or mapping drift). The distributor
+-- received and sold them, but no ASN counts them as shipped. unexplained_qty
+-- = delta_qty - explained_qty. An item is flagged only when the unexplained
+-- part exceeds tolerance_852_pct of purchases (ASN-shipped plus explained).
 
 with
 
@@ -36,6 +43,16 @@ shipped as (
         sum(quantity) as total_shipped_qty
     from {{ ref('stg_856_asns') }}
     group by 1, 2
+),
+
+explained as (
+    select
+        partner_id,
+        sku,
+        sum(ordered_qty) as explained_qty
+    from {{ ref('int_four_way_match') }}
+    where match_status = 'ordered_not_asnd'
+    group by 1, 2
 )
 
 select
@@ -44,9 +61,16 @@ select
     act.total_reported_qty,
     coalesce(shp.total_shipped_qty, 0)                          as total_shipped_qty,
     act.total_reported_qty - coalesce(shp.total_shipped_qty, 0) as delta_qty,
-    abs(act.total_reported_qty - coalesce(shp.total_shipped_qty, 0))
-        > {{ var('tolerance_852_pct', 0.05) }} * coalesce(shp.total_shipped_qty, 0) as has_discrepancy
+    coalesce(exp.explained_qty, 0)                              as explained_qty,
+    act.total_reported_qty - coalesce(shp.total_shipped_qty, 0)
+        - coalesce(exp.explained_qty, 0)                        as unexplained_qty,
+    abs(act.total_reported_qty - coalesce(shp.total_shipped_qty, 0) - coalesce(exp.explained_qty, 0))
+        > {{ var('tolerance_852_pct', 0.05) }}
+          * (coalesce(shp.total_shipped_qty, 0) + coalesce(exp.explained_qty, 0)) as has_discrepancy
 from activity act
 left join shipped shp
     on  act.partner_id = shp.partner_id
     and act.sku        = shp.sku
+left join explained exp
+    on  act.partner_id = exp.partner_id
+    and act.sku        = exp.sku

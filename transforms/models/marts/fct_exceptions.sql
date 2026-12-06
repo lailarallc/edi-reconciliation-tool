@@ -167,8 +167,9 @@ exc_852 as (
         null::text                                  as po_number,
         m.sku,
         '852_discrepancy'                           as exception_class,
-        -- dollar impact approximated using shipped qty × avg 810 unit price
-        abs(m.delta_qty) * coalesce(p.avg_price, 0) as dollar_impact,
+        -- unexplained gap × avg 810 unit price; the explained part is already
+        -- counted under ordered_not_asnd (ruling 2026-12-05)
+        abs(m.unexplained_qty) * coalesce(p.avg_price, 0) as dollar_impact,
         null::integer                               as dispute_window_days,
         null::date                                  as dispute_date_anchor,
         null::text                                  as invoice_number,

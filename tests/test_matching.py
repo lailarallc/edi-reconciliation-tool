@@ -255,14 +255,42 @@ class TestMatch852:
         assert bad == 0, f"{bad} rows have incorrect delta_qty calculation"
 
     def test_has_discrepancy_flag_consistent(self):
-        """has_discrepancy is true iff |delta| > 5% of lifetime shipped
-        (ruling 2026-12-04; was any nonzero delta, which flagged all 100)."""
+        """has_discrepancy is true iff the UNEXPLAINED gap exceeds 5% of
+        purchases, ASN-shipped plus explained (ruling 2026-12-05; before that
+        |delta| > 5% of ASN-shipped, and before 2026-12-04 any nonzero delta)."""
         bad = _scalar("""
             select count(*)
             from edi_marts.int_852_match
-            where has_discrepancy != (abs(delta_qty) > 0.05 * total_shipped_qty)
+            where has_discrepancy != (abs(unexplained_qty)
+                                      > 0.05 * (total_shipped_qty + explained_qty))
         """)
         assert bad == 0, f"{bad} rows have inconsistent has_discrepancy flag"
+
+    def test_gap_splits_into_explained_and_unexplained(self):
+        bad = _scalar("""select count(*) from edi_marts.int_852_match
+                         where delta_qty != explained_qty + unexplained_qty""")
+        assert bad == 0
+
+    def test_explained_part_is_the_lines_already_reported_without_asn(self):
+        bad = _scalar("""
+            with e as (select partner_id, sku, sum(ordered_qty) q from edi_marts.int_four_way_match
+                       where match_status = 'ordered_not_asnd' group by 1, 2)
+            select count(*) from edi_marts.int_852_match m left join e using (partner_id, sku)
+            where m.explained_qty != coalesce(e.q, 0)
+        """)
+        assert bad == 0
+
+    def test_852_dollars_count_only_the_unexplained_part(self):
+        """The explained part is already counted under ordered_not_asnd."""
+        bad = _scalar("""
+            select count(*) from edi_marts.fct_exceptions f
+            join edi_marts.int_852_match m using (partner_id, sku)
+            join (select partner_id, sku, avg(unit_price) p from edi_staging.stg_810_invoices group by 1, 2) a
+              using (partner_id, sku)
+            where f.exception_class = '852_discrepancy'
+              and abs(f.dollar_impact - abs(m.unexplained_qty) * a.p) > 0.01
+        """)
+        assert bad == 0
 
 
 # ---------------------------------------------------------------------------

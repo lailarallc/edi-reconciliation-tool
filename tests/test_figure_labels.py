@@ -191,3 +191,15 @@ def test_methodology_states_short_pay_is_a_second_flag(client):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
     assert "it is a second flag, checked on every line that has an invoice and a payment" in text
     assert "the other classes' counts do not move" in text
+
+
+def test_852_card_shows_explained_and_unexplained_parts(client, monkeypatch):
+    def q(sql, params=()):
+        if "from edi_marts.int_852_match" in sql:
+            return [{"items": 100, "flagged": 0, "gap": 519567, "explained": 608328, "unexplained": -88761}]
+        return _summary_query(sql, params)
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert ("0 of 100 items over 5% unexplained. Sell-through minus ASN-shipped: +519,567 cases = "
+            "+608,328 explained (orders already reported without an ASN) -88,761 unexplained.") in text
