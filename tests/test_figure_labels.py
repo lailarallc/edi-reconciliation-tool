@@ -241,3 +241,20 @@ def test_catalog_names_no_real_retailer(client):
     assert "walmart" not in page.lower()
     assert "National mass retailer — High deduction volume" in text or "National mass retailer High deduction volume" in text
     assert "NMR-INV-055: $1,140.00" in text
+
+
+def test_total_card_states_what_it_leaves_out_and_excludes_852(client, monkeypatch):
+    """Live build: four classes sum to $4.3M; the 852 gap ($446,819) is left out
+    by design, and the card must say so."""
+    figures = {"ordered_not_asnd": 3408237.0, "shipped_not_invoiced": 76.0, "short_pay": 538256.0,
+               "qty_mismatch": 335947.0, "852_discrepancy": 446819.0}
+    def q(sql, params=()):
+        if "group by exception_class" in sql:
+            return [{"exception_class": c, "exception_count": 1, "total_dollar_impact": d, "any_urgent": False}
+                    for c, d in figures.items()]
+        return _summary_query(sql, params)
+    monkeypatch.setattr(db, "is_configured", lambda: True)
+    monkeypatch.setattr(db, "query", q)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    assert "Dollars on planted errors $4.3M" in text
+    assert "Sums the four order, invoice and payment classes; excludes the 852 gap and UoM." in text
