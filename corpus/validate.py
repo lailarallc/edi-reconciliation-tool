@@ -120,6 +120,7 @@ class ClassRecall:
     invisible: int = 0
     hits: int = 0
     misses: int = 0
+    found_as: dict[str, int] = field(default_factory=dict)   # mart classes a hit landed in
 
     @property
     def recall(self) -> float:
@@ -409,6 +410,8 @@ def validate(
         elif found:
             cr.visible += 1
             cr.hits += 1
+            key = " + ".join(sorted(found))
+            cr.found_as[key] = cr.found_as.get(key, 0) + 1
             ok, invisible = True, False
         elif rule.may_be_invisible and pos:
             # SNI with delta at or under tolerance: silent by design.  Only an
@@ -432,6 +435,36 @@ def validate(
 # ---------------------------------------------------------------------------
 # Report formatting
 # ---------------------------------------------------------------------------
+
+# Why a planted class is found under a different mart class, one line each.
+_FOUND_AS_WHY = {
+    ("shipped-not-invoiced", "qty_mismatch"): "the quantity check runs first",
+}
+
+
+def _mart_name(key: str) -> str:
+    """Screen name of a mart class, or of each class in a "a + b" found-as key."""
+    names = {"shipped_not_invoiced": "shipped vs. invoiced gap", "qty_mismatch": "quantity mismatch"}
+    return " + ".join(names.get(c, c.replace("_", " ")) for c in key.split(" + "))
+
+
+def _found_as_notes(vr: ValidationResult) -> list[str]:
+    """Name the mart class a planted class was found as, when it is not its own,
+    so a hit is not read as a row of the same-named mart class."""
+    notes: list[str] = []
+    for cls in _CLASS_ORDER:
+        cr = vr.class_recall.get(cls)
+        own = {"997-missing-ack": "missing_997_ack"}.get(cls, cls.replace("-", "_"))
+        if not cr or not cr.found_as or set(cr.found_as) == {own}:
+            continue
+        top = max(cr.found_as, key=cr.found_as.get)
+        parts = ", ".join(f"{n:,} as {_mart_name(k)}"
+                          for k, n in sorted(cr.found_as.items(), key=lambda kv: -kv[1]))
+        why = _FOUND_AS_WHY.get((cls, top))
+        notes.append(f"  Note: planted {cls} errors are found as {_mart_name(top)} ({parts})"
+                     + (f": {why}." if why else "."))
+    return notes
+
 
 def format_report(vr: ValidationResult) -> str:
     lines: list[str] = []
@@ -463,6 +496,8 @@ def format_report(vr: ValidationResult) -> str:
             f"  {cls:<25} {cr.total:>6} {cr.visible:>8} {cr.invisible:>10} "
             f"{cr.hits:>6} {cr.misses:>6} {recall_str:>8}"
         )
+
+    lines.extend(_found_as_notes(vr))
 
     # Mart class counts
     lines.append("")
@@ -674,6 +709,7 @@ def format_side_by_side(old: ValidationResult, new: ValidationResult) -> str:
         fmt = lambda c: f"{c.recall:.1%}" if c.visible else "n/a"
         lines.append(f"  {cls:<22} {n.total:>6} | {o.hits:>8} {o.visible:>7} {fmt(o):>5} |"
                      f" {n.hits:>8} {n.visible:>7} {fmt(n):>5}")
+    lines.extend(_found_as_notes(new))
     return "\n".join(lines)
 
 

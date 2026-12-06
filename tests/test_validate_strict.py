@@ -214,3 +214,22 @@ def test_assign_batches_keeps_several_cut_lines_of_one_852_together():
     for e in entries:
         del e["batch"]
     assert [e["batch"] for e in assign_batches(entries)] == [0, 0, 0, 1]
+
+
+def test_recall_table_says_sni_plants_are_found_as_quantity_mismatch():
+    from corpus.validate import format_report, format_side_by_side
+    entries = [_entry("shipped-not-invoiced", partner="unfi", isa="000002009", batch=7, doc_type="856")]
+    docs = {("UNFI", 7, "000002009"): {"pos": {"DPO-UNFI-001407"}, "sku": None}}
+    r = validate(entries, [_row("qty_mismatch", partner="UNFI", po="DPO-UNFI-001407")], docs)
+    note = ("Note: planted shipped-not-invoiced errors are found as quantity mismatch "
+            "(1 as quantity mismatch): the quantity check runs first.")
+    assert note in format_report(r)
+    assert note in format_side_by_side(r, r)
+
+
+def test_no_found_as_note_when_a_class_is_found_as_itself():
+    from corpus.validate import format_report
+    entries = [_entry("short-pay", partner="unfi", isa="000002009", batch=7, doc_type="820")]
+    docs = {("UNFI", 7, "000002009"): {"pos": {"DPO-UNFI-001407"}, "sku": None}}
+    r = validate(entries, [_row("short_pay", partner="UNFI", po="DPO-UNFI-001407")], docs)
+    assert "Note:" not in format_report(r)
