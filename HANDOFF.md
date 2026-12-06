@@ -644,3 +644,11 @@ work.
 **Found, not fixed (owner ruling):** the generator writes canonical units as cases. PO-ART-000006 line 1 is 48 units at $2.75 in canonical, but 48 CA at $2.75 in the 850 and 1,152 EA at $0.1146 in the 810. Dollars are right; quantities are 24 times too high (×case pack). Not in DECISIONS. Blocks publishing the samples as realistic.
 
 **Next:** owner rulings on units-as-cases, missing SSCC/pallet level, and dropping edi_raw_prev / edi_marts_prev / edi_marts_strict.
+
+## 2026-12-06 — Units-as-cases fix planned, not built
+
+**Did:** read-only planning. Plan at C:/Users/mssha/projects/published/edi-blog-samples-20261206/UNITS-FIX-PLAN.md. Confirmed: canonical units are eaches and unit_price is per each; generator writes them as CA. All 236,996 canonical lines divide into whole cases; the generator's 50 case packs match platform seed_config and the dbt seed.
+
+**Key estimates (canonical, before plants):** 6,493 real short lines today become about 2,109 at a 0-case tolerance and 592 at 1 case. The 19 gap rows are a 1-each real short plus the planted +1 each on the invoice. int_852_match sums 852 and 856 quantities without conversion, so the 852 must stay in eaches and the model must convert.
+
+**Waiting on owner:** tolerance 0 cases (recommended) or 1; the _prev schemas renamed with a date (recommended) or dropped; pallet level in this rebuild or not (5-7 h bundled). Blog samples on hold until the rebuild is live.
