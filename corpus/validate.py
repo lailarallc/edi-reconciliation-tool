@@ -298,7 +298,10 @@ def assign_batches(entries: list[dict]) -> list[dict]:
     """Give each ledger entry the 0-based order batch (generator chunk) it came
     from, recovered from file order: per partner, a new batch starts when the
     class order steps backwards, or when the same class repeats with an ISA
-    no higher than the last one (the ISA counter restarts every chunk)."""
+    no higher than the last one (the ISA counter restarts every chunk). An 852
+    may carry several cut lines (one entry each, same ISA, ruling 2026-12-05):
+    an equal ISA there is the same document. The batch counts are checked
+    against the database before matching, so a wrong split fails closed."""
     state: dict[str, tuple[int, int, int]] = {}   # partner -> (batch, class idx, isa)
     for e in entries:
         p = e["partner"]
@@ -308,7 +311,8 @@ def assign_batches(entries: list[dict]) -> list[dict]:
             batch = 0
         else:
             batch, last_ci, last_isa = state[p]
-            if ci < last_ci or (ci == last_ci and isa <= last_isa):
+            same_852 = e["discrepancy_class"] == "852-discrepancy" and isa == last_isa
+            if ci < last_ci or (ci == last_ci and isa <= last_isa and not same_852):
                 batch += 1
         state[p] = (batch, ci, isa)
         e["batch"] = batch

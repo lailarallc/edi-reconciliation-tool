@@ -203,3 +203,14 @@ def test_852_item_summary_counts_items_not_lines():
     mart = [_row("852_discrepancy", partner="KEHE", sku="A")]
     s = summarize_852(entries, validate(entries, mart, {}))
     assert s == {"items_cut": 3, "above_line": 2, "found": 1, "below_line": 1}
+
+
+def test_assign_batches_keeps_several_cut_lines_of_one_852_together():
+    from corpus.validate import assign_batches
+    seq = [("kehe", "852-discrepancy", "000003014"), ("kehe", "852-discrepancy", "000003014"),
+           ("kehe", "852-discrepancy", "000003020"),
+           ("kehe", "852-discrepancy", "000003014")]   # control number steps back: batch 1
+    entries = [_entry(c, partner=p, isa=i) for p, c, i in seq]
+    for e in entries:
+        del e["batch"]
+    assert [e["batch"] for e in assign_batches(entries)] == [0, 0, 0, 1]
