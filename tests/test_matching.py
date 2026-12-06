@@ -273,8 +273,9 @@ class TestMatch852:
 
     def test_explained_part_is_the_lines_already_reported_without_asn(self):
         bad = _scalar("""
-            with e as (select partner_id, sku, sum(ordered_qty) q from edi_marts.int_four_way_match
-                       where match_status = 'ordered_not_asnd' group by 1, 2)
+            with e as (select f.partner_id, f.sku, sum(f.ordered_qty * cp.case_pack) q   -- eaches (2026-12-06)
+                       from edi_marts.int_four_way_match f join edi_staging.sku_case_packs cp using (sku)
+                       where f.match_status = 'ordered_not_asnd' and f.po_uom = 'CA' group by 1, 2)
             select count(*) from edi_marts.int_852_match m left join e using (partner_id, sku)
             where m.explained_qty != coalesce(e.q, 0)
         """)
@@ -285,7 +286,10 @@ class TestMatch852:
         bad = _scalar("""
             select count(*) from edi_marts.fct_exceptions f
             join edi_marts.int_852_match m using (partner_id, sku)
-            join (select partner_id, sku, avg(unit_price) p from edi_staging.stg_810_invoices group by 1, 2) a
+            join (select i.partner_id, i.sku,                           -- price per each (2026-12-06)
+                         avg(i.unit_price / case when i.unit_of_measure = 'CA' then cp.case_pack else 1 end) p
+                  from edi_staging.stg_810_invoices i join edi_staging.sku_case_packs cp using (sku)
+                  group by 1, 2) a
               using (partner_id, sku)
             where f.exception_class = '852_discrepancy'
               and abs(f.dollar_impact - abs(m.unexplained_qty) * a.p) > 0.01
