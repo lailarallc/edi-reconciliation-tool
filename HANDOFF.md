@@ -576,3 +576,13 @@ work.
 **Strict recall, regenerated:** SNI 100% (4,656 of 4,656 visible), short pay 100%, ONA 100%, drift 100%, 852 100%, 997 95.3% (225 missed: all acknowledge an 856 removed by a planted missing ASN). Integration 37/37 local; unit 205 passed, 40 skipped.
 
 **Open, not done:** UNFI credit/rebill (19 orders): original + rebill both count, credit excluded — a check limit, not a planting bug; needs ruling. 852 still flags 100/100: every gap is planted ASN removals (89%) + drift (11%). Production needs edi_raw regenerated (truncate + reload), not only a schema build. No production connection; no login ruled.
+
+## 2026-12-05 (late) — Three rulings applied, local only (fix/misleading-figures @ e9ac731)
+
+**Did:** 06577ee rules first. 031544a credit memos netted (19 UNFI orders; SNI 93 -> 23). 5186e4f no 997 planted on a removed ASN (225 fewer plants). e9ac731 852 split explained/unexplained, flag on unexplained, card shows both. Regenerated + rebuilt locally (edi_marts_final); ledger at C:/Users/mssha/backups/edi-reconciliation-tool/regen_20261205b/.
+
+**Production backup (taken, verified, nothing written):** C:/Users/mssha/backups/edi-reconciliation-tool/edi_all_20261205.dump, 7,155,230 bytes, sha256 8f5844b7…; restored locally, 30 of 30 tables/views match row for row.
+
+**Result:** strict recall 100% for SNI, short pay, ONA, drift, 997; UoM n/a; 852 0% of 2,090 — 852 flags 0 of 100 items: planted 852 cuts are 0.4–2.5% of purchases per item, all under the 5% line. Needs ruling. Integration 41/41 local; unit 226 passed, 44 skipped.
+
+**Next:** owner ruling on 852 plant size, then production plan (gate numbers in session report), re-check backup row counts before step 1.
