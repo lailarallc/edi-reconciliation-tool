@@ -668,3 +668,14 @@ work.
 **State:** Kept: edi_marts_prev (live until today), edi_raw_prev, edi_marts_prev_20261205, edi_raw_prev_20261205, edi_marts_strict, backup edi_all_20261206.dump. Rollback if needed: one transaction edi_marts → edi_marts_v3, edi_marts_prev → edi_marts, plus a revert of the merged range 518cd95..283d01e on main.
 
 **Next:** Owner ruling on the released blog samples. Later job L1 (more than one flag per line) not started.
+
+## 2026-12-06 — wrap
+
+**Started from:** units-as-cases P1–P4 done; swap waiting for "merge it".
+
+**Did:** cascade note fix, production swap, merge and deploy, live check, blog samples regenerated (see entry above). PLAN gains a done arc for the rebuild; FAILURES records the UTC/collation hash lesson and closes the 2026-12-04 DB-access entry.
+
+**State:** Live = rebuild. All renamed schemas and edi_all_20261206.dump kept. Worktree edi-recon-units (branch fix/units-as-cases, content on main, remote branch deleted) can be removed next session. Worktrees edi-recon-docs4 and edi-recon-docs5 still left in place.
+
+**Next:** Owner ruling on releasing the blog samples (C:/Users/mssha/projects/published/edi-blog-samples-20261206/). Not checked live: 375px layout, pagination past page one, date filters other than full corpus. L1 not started.
+

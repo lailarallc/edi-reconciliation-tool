@@ -165,6 +165,20 @@ quarto" or "scope, scrollytelling, decoration"]
 
 **What we tried instead:** Read the live pages as text with curl for the old figures; reasoned from generator and model code; shipped only changes provable with mocked-DB unit tests; wrote the 997 integration tests unrun.
 
-**Status:** Open — needs Shawn to allow the DB step or run it.
+**Status:** Resolved 2026-12-06 — the owner approved production steps; `flyctl proxy` with the existing .env login worked.
 
 **Tags:** production, fly proxy, permissions, auto-mode, integration tests, recall validation, 997, 852
+
+---
+
+### 2026-12-06 — Raw-table hashes differed between local rehearsal and production
+
+**Attempted:** Prove P2 regenerated raw tables match the rehearsal by md5 of `string_agg(t::text order by t::text)` on each server.
+
+**Why it didn't work:** 5 of 6 tables differed. Local pg17 runs in America/New_York, production in UTC, so timestamptz columns render differently as text; sort collation also differs between servers.
+
+**What we tried instead:** `set timezone='UTC'` and `order by t::text collate "C"` on both sides. All 6 tables identical.
+
+**Status:** Resolved
+
+**Tags:** hash, timezone, collation, rehearsal, production, gate, postgres

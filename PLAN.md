@@ -84,6 +84,15 @@ Full plan: `docs/plans/2026-06-10-001-feat-edi-reconciliation-pipeline-plan.md`
 - [x] 5. No real partner code in page data beside dollar figures
 - [ ] 6–8. Integration tests, recall validation, deploy, live text check — blocked on DB access
 
+## Units-as-cases rebuild — 2026-12-06 (done, live)
+
+- [x] Documents carry true cases; tolerance 0 cases, reported beside 1 case
+- [x] _prev schemas renamed with a date; nothing dropped
+- [x] P1–P4 on production, gate exact incl. 7 drift misses (1,353 of 1,360)
+- [x] Swap, merge (283d01e), deploy, live check against GATE-UNITS.md
+- [x] Blog samples regenerated in true cases
+- [ ] Owner ruling on releasing the blog samples
+
 ---
 
 ## Arc history
@@ -111,7 +120,7 @@ Fixed items (#4, #5, #23, #22, #11, #15) are committed; #12, #16, #17, #24 clear
 | #17 | ~~P2~~ | ~~$0 dollar impact on price-less PO1 lines~~ | — | **Cleared 2026-06-16.** Synthetic corpus does not generate price-less PO1 lines; issue is theoretical for real-data engagements only. |
 | #18 | P3 | Duplicate `_read_*_orders` helpers across partner generator modules | `corpus/generator/walmart.py`, `corpus/generator/unfi.py`, `corpus/generator/kehe.py` | Pure maintainability; no correctness issue |
 | #19 | P3 | Duplicate `_connect()` helper in `tests/test_matching.py` — identical to the module-level helper | `tests/test_matching.py` | Remove the duplicate before the test file grows further |
-| L1 | Later | More than one flag per line. The cascade shows one status per line, so a planted overshipment behind a UoM flag, or a UoM error behind Ordered, Not ASN'd, shows only the earlier flag (counted invisible, named in the recall notes). Same weakness the short-pay fix worked around with a second flag. | `transforms/models/marts/int_four_way_match.sql`, `fct_exceptions.sql`, `corpus/validate.py` | Logged 2026-12-06 on owner ruling; do not build until asked. Also the dashboard's "Cascade semantics" note still lists short pay in the one-status order, though short pay is now a second flag. |
+| L1 | Later | More than one flag per line. The cascade shows one status per line, so a planted overshipment behind a UoM flag, or a UoM error behind Ordered, Not ASN'd, shows only the earlier flag (counted invisible, named in the recall notes). Same weakness the short-pay fix worked around with a second flag. | `transforms/models/marts/int_four_way_match.sql`, `fct_exceptions.sql`, `corpus/validate.py` | Logged 2026-12-06 on owner ruling; do not build until asked. (The dashboard's "Cascade semantics" note now says short pay is a second flag: 283d01e.) |
 | #24 | ~~P2~~ | ~~Agent-native parity gaps~~ | — | **Cleared 2026-06-16.** Out of scope for v1 portfolio piece. Agent tool layer belongs in a paid engagement, not the demo. |
 
 ---
