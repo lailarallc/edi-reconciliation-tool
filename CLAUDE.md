@@ -2,7 +2,7 @@
 
 ## What this project is
 
-A complete EDI content-level reconciliation pipeline and portfolio piece. Generates a synthetic X12 corpus across three trading partners (Walmart, UNFI, KeHE) from Cinderhaven canonical data, reconciles 850/856/810/820/852/997 documents via a multi-path key resolution matching engine in dbt + Postgres, and surfaces dollar-ranked exceptions in a FastAPI/HTMX dashboard. Full deliverable answers: "Where are the content-level mismatches, and what revenue is leaking or at chargeback risk?" Priced as an $18K–$30K engagement for brands with 3+ EDI trading partners.
+A complete EDI content-level reconciliation pipeline and portfolio piece. Generates a synthetic X12 corpus across three trading partners (Walmart, UNFI, KeHE) from Cinderhaven canonical data, reconciles 850/856/810/820/852/997 documents via a multi-path key resolution matching engine in dbt + Postgres, and surfaces dollar-ranked exceptions in a FastAPI/HTMX dashboard. Full deliverable answers: "Where are the content-level mismatches, and what revenue is leaking or at chargeback risk?"
 
 **Business question this project answers:** For a specialty food brand with 3+ EDI trading partners, where are the content-level mismatches across 850/856/810/820 documents, and what revenue is leaking or at chargeback risk because no one is reconciling them?
 
