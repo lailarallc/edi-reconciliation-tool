@@ -46,7 +46,7 @@ export POSTGRES_HOST=$PGHOST POSTGRES_PORT=$PGPORT POSTGRES_USER=$PGUSER \
 
 ## Row-count query (used in P1 and P3)
 
-Exact counts for every table in the two schemas. Save as `$BK/rowcounts.sql`:
+Exact counts for every table in the three backed-up schemas. Save as `$BK/rowcounts.sql`:
 
 ```sql
 select table_schema, table_name,
@@ -54,16 +54,20 @@ select table_schema, table_name,
               query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name),
                            false, true, '')))[1]::text::bigint as n
 from information_schema.tables
-where table_schema in ('edi_marts', 'edi_raw') and table_type = 'BASE TABLE'
+where table_schema in ('edi_marts', 'edi_raw', 'edi_staging') and table_type = 'BASE TABLE'
 order by 1, 2;
 ```
 
 ## P1. Backup and read-back
 
-1. Dump the affected schema (`edi_marts`) and the schema it reads (`edi_raw`):
+1. Dump the affected schema (`edi_marts`), the schema it reads (`edi_raw`), and
+   `edi_staging`. `edi_staging` is not changed by the swap, but
+   `tests/test_matching.py` reads it by name (`stg_810_invoices`, `sku_case_packs`),
+   so the step 4 rehearsal needs it in the restored copy, and the backup should
+   hold everything the integration suite reads:
 
    ```bash
-   "$PGBIN/pg_dump" -Fc -n edi_marts -n edi_raw -f "$BK/edi_marts_raw_20261209.dump"
+   "$PGBIN/pg_dump" -Fc -n edi_marts -n edi_raw -n edi_staging -f "$BK/edi_marts_raw_20261209.dump"
    "$PGBIN/psql" -X -A -F'|' -t -f "$BK/rowcounts.sql" > "$BK/rowcounts_prod_20261209.txt"
    ```
 
