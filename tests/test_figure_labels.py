@@ -194,8 +194,16 @@ def test_dashboard_states_the_zero_case_tolerance(client, fake_db):
 
 def test_methodology_states_short_pay_is_a_second_flag(client):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
-    assert "it is a second flag, checked on every line that has an invoice and a payment" in text
-    assert "the other classes' counts do not move" in text
+    assert "is a second flag, checked on every line that has an invoice and a payment" in text
+
+
+def test_methodology_states_more_than_one_flag_per_line_and_dollars_once(client, fake_db):
+    # rule set 2026-12-09: every check is its own flag; a line's dollars count once
+    for page in ("/", "/catalog"):
+        text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get(page).text)).split()).lower()
+        assert "a line can carry more than one flag" in text, page
+        assert "a later flag adds to its class's count and $0 to its dollars" in text, page
+        assert "assigns exactly one status per PO line" not in text, page
 
 
 def test_852_card_shows_explained_and_unexplained_parts(client, monkeypatch):
