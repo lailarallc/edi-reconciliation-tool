@@ -244,7 +244,7 @@ def test_catalog_names_no_real_retailer(client):
     page = client.get("/catalog").text
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
     assert "walmart" not in page.lower()
-    assert "National mass retailer — High deduction volume" in text or "National mass retailer High deduction volume" in text
+    assert "National mass retailer : High deduction volume" in text or "National mass retailer High deduction volume" in text
     assert "NMR-INV-055: $1,140.00" in text
 
 

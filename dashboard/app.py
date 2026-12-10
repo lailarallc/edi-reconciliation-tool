@@ -110,15 +110,15 @@ async def dashboard(
     active_end   = date_end or (bounds["max_iso"] if bounds else "")
     active_label = ""
     if bounds and not date_start and not date_end:
-        active_label = f"{bounds['min_fmt']} – {bounds['max_fmt']} (full corpus)"
+        active_label = f"{bounds['min_fmt']} - {bounds['max_fmt']} (full corpus)"
     elif active_start and active_end:
         from datetime import date as date_cls
         try:
             s = date_cls.fromisoformat(active_start)
             e = date_cls.fromisoformat(active_end)
-            active_label = f"{s.strftime('%b %d, %Y')} – {e.strftime('%b %d, %Y')}"
+            active_label = f"{s.strftime('%b %d, %Y')} - {e.strftime('%b %d, %Y')}"
         except ValueError:
-            active_label = f"{active_start} – {active_end}"
+            active_label = f"{active_start} - {active_end}"
 
     return templates.TemplateResponse(request, "dashboard.html", {
         "summary":          summary,
@@ -230,7 +230,7 @@ async def catalog_page(
 
     active_label = ""
     if bounds and not date_start and not date_end:
-        active_label = f"{bounds['min_fmt']} – {bounds['max_fmt']} (full corpus)"
+        active_label = f"{bounds['min_fmt']} - {bounds['max_fmt']} (full corpus)"
     elif date_start or date_end:
         from datetime import date as date_cls
         try:
@@ -241,9 +241,9 @@ async def catalog_page(
                 parts.append(s.strftime("%b %d, %Y"))
             if e:
                 parts.append(e.strftime("%b %d, %Y"))
-            active_label = " – ".join(parts)
+            active_label = " - ".join(parts)
         except ValueError:
-            active_label = f"{date_start} – {date_end}"
+            active_label = f"{date_start} - {date_end}"
 
     return templates.TemplateResponse(request, "catalog.html", {
         "active_page":      "catalog",

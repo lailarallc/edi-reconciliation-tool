@@ -8,7 +8,7 @@
   <div class="page-header__eyebrow">Methodology</div>
   <h1 class="page-header__title">Failure Pattern Catalog</h1>
   <p class="page-header__sub">
-    Seven exception classes produced by the four-way EDI match engine — what triggers each,
+    Seven exception classes produced by the four-way EDI match engine: what triggers each,
     which documents diverge, and the dispute window governing remediation.
   </p>
 </div>
@@ -48,7 +48,7 @@
         <input type="date" id="catalog-date-start" name="date_start"
                value="{{ date_start or '' }}"
                min="{{ date_bounds.min_iso }}" max="{{ date_bounds.max_iso }}">
-        <span class="date-range-bar__sep">&ndash;</span>
+        <span class="date-range-bar__sep">-</span>
         <input type="date" id="catalog-date-end" name="date_end"
                value="{{ date_end or '' }}"
                min="{{ date_bounds.min_iso }}" max="{{ date_bounds.max_iso }}">
@@ -100,7 +100,7 @@
         <div class="pattern-card__row-label" style="margin-top:16px;">Partner patterns</div>
         <ul class="pattern-card__partner-list">
           {% for name, note in p.partners %}
-          <li><strong>{{ name }}</strong> — {{ note }}</li>
+          <li><strong>{{ name }}</strong>: {{ note }}</li>
           {% endfor %}
         </ul>
         {% endif %}
@@ -128,7 +128,7 @@
 <div class="ops-section">
   <div class="ops-section__label">For EDI / Ops Teams</div>
   <h2 class="ops-section__title">Operational Exceptions</h2>
-  <p class="ops-section__sub">No dollar impact — transmission integrity and SLA compliance.</p>
+  <p class="ops-section__sub">No dollar impact: transmission integrity and SLA compliance.</p>
 
   {% for p in patterns if p.tier == 'ops' %}
   <div class="pattern-card" style="border-left-color:var(--border);">
@@ -157,7 +157,7 @@
         <div class="pattern-card__row-label">Partner patterns</div>
         <ul class="pattern-card__partner-list">
           {% for name, note in p.partners %}
-          <li><strong>{{ name }}</strong> — {{ note }}</li>
+          <li><strong>{{ name }}</strong>: {{ note }}</li>
           {% endfor %}
         </ul>
         {% endif %}
@@ -215,15 +215,15 @@
   </div>
 
   <p style="font-size:13px;color:var(--text-secondary);margin-top:16px;">
-    Full documentation: <code>catalog/failure_patterns.md</code>
-    &mdash; dbt models: <code>transforms/models/marts/fct_exceptions.sql</code>
+    Full documentation: <code>catalog/failure_patterns.md</code>.
+    dbt models: <code>transforms/models/marts/fct_exceptions.sql</code>
   </p>
 
   <p class="cascade-footnote" style="font-size:13px;color:var(--text-secondary);margin-top:16px;max-width:720px;line-height:1.5;">
     <strong>Cascade semantics.</strong> The matching engine assigns exactly one status per PO line,
     evaluated in precedence order: missing ASN &rarr; missing invoice &rarr; UoM mismatch &rarr; quantity
     mismatch &rarr; shipped vs. invoiced gap &rarr; missing payment. A line failing an earlier
-    check is never evaluated against later checks — the first failure is the one that matters
+    check is never evaluated against later checks: the first failure is the one that matters
     for triage. Short pay is the exception (rule set 2026-12-05, before the rebuild it governs): it
     is a second flag, checked on every line that has an invoice and a payment, whatever its main
     status. A line keeps its one main status, so the other classes' counts do not move; an order

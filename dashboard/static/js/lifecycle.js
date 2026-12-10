@@ -127,7 +127,7 @@
       .style("font-size", "18px")
       .style("font-weight", "700")
       .style("fill", C.ink)
-      .text("PO Lifecycle — Four-Way EDI Match");
+      .text("PO Lifecycle: Four-Way EDI Match");
 
     svg.append("text")
       .attr("x", 20).attr("y", 54)
@@ -137,8 +137,8 @@
       .text(data.source === "live"
         ? "Live from exception mart (edi_marts.int_four_way_match)"
         : data.source === "validation-fallback"
-          ? "Canonical example — live data failed validation (PAID > INVOICED)"
-          : "Canonical example — connect to Postgres and run dbt for live numbers");
+          ? "Canonical example: live data failed validation (PAID > INVOICED)"
+          : "Canonical example: connect to Postgres and run dbt for live numbers");
 
     STAGES.forEach(function (stage, i) {
       var cx = BOX_CX[i];
@@ -285,7 +285,7 @@
       .text("Synthetic test corpus" +
         (data.planting_rate_pct ? ", errors planted at " + data.planting_rate_pct : "") +
         (data.partner_labels && data.partner_labels.length
-          ? " — " + data.partner_labels.join(" · ") : "") +
+          ? ": " + data.partner_labels.join(" · ") : "") +
         ". UoM normalized to cases before comparison.");
   }
 
@@ -365,7 +365,7 @@
     if (!section || !title || !tbody) return;
 
     dd = { callout: calloutIndex, offset: 0, loaded: 0, total: 0 };
-    title.textContent = CALLOUT_LABELS[calloutIndex] + " — Matching Orders";
+    title.textContent = CALLOUT_LABELS[calloutIndex] + ": Matching Orders";
     if (meta) meta.textContent = "";
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#595959;">Loading…</td></tr>';
     section.style.display = "block";
