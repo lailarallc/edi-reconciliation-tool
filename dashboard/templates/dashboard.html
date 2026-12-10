@@ -88,7 +88,8 @@
         {% if split_852 %}<span class="split-852" style="font-size:11px;color:var(--text-secondary);">{{ split_852.flagged }} of {{ split_852.item_count }} items over 5% unexplained. Sell-through minus ASN-shipped: {{ "{:+,}".format(split_852.gap) }} eaches = {{ "{:+,}".format(split_852.explained) }} explained (orders already reported without an ASN) {{ "{:+,}".format(split_852.unexplained) }} unexplained.</span><br>{% endif %}
         <span class="limit-852" style="font-size:11px;color:var(--text-secondary);">Limit: a gap under 5% cannot be told apart from stock still in the pipeline.{% if recall_852 %} Planted cuts: {{ recall_852.above_line }} item{{ 's' if recall_852.above_line != 1 else '' }} above 5%, {{ recall_852.found }} found; {{ recall_852.below_line }} below 5%, not expected to show.{% endif %}</span><br>
         {% elif card.exposure %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}<br>
-        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>
+        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>{% if card.exception_class == 'shipped_not_invoiced' %}<br>
+        <span class="first-flag-note" style="font-size:11px;color:var(--text-secondary);">Its dollars are counted under each line's first flag.</span>{% endif %}
         {% else %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}
         {% endif %}
       </div>

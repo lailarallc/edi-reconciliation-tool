@@ -87,6 +87,16 @@ def test_each_of_the_four_class_totals_carries_the_planted_note_and_rate(client,
         assert "dollars on errors planted at 30%, test corpus" in card, f"{label} card: {card}"
 
 
+def test_shipped_vs_invoiced_card_says_dollars_count_under_the_first_flag(client, fake_db):
+    # owner ruling 2026-12-09: the card shows $0 because a line's dollars
+    # count once, on its first flag; the card says so.
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    note = "Its dollars are counted under each line's first flag."
+    i = text.index("Shipped vs. Invoiced Gap $2.0M")
+    assert note in text[i:i + 220]
+    assert text.count(note) == 1, "note belongs on the shipped vs. invoiced card only"
+
+
 # --- item 2: missing 997 as a rate with the count beside it -----------------
 
 def test_missing_997_card_shows_rate_with_count(client, monkeypatch):
