@@ -105,3 +105,14 @@ models:
                 - missing_997_ack
       - name: dollar_impact
         tests: [not_null]
+        description: >
+          Dollars counted toward every total: flag_dollars on the row that carries
+          its line's dollars, 0 on a later flag of the same line (2026-12-09).
+      - name: flag_dollars
+        description: >
+          This flag's own gap, counted or not. Never summed into a total.
+      - name: dollars_counted
+        description: >
+          True on the row that carries its line's dollars (the line's first flag
+          in cascade order; always true for short_pay, 852_discrepancy, missing_997_ack).
+        tests: [not_null]
