@@ -72,7 +72,7 @@ _NO_DISPUTE_CLOCK = frozenset({"852_discrepancy", "missing_997_ack"})
 
 def _fmt_dollar(amount: float | None) -> str:
     if amount is None:
-        return "—"
+        return "n/a"
     if amount == 0:
         return "$0"
     if amount < 0:
