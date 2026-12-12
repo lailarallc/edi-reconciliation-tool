@@ -1,13 +1,13 @@
 {% if exceptions %}
   {% for exc in exceptions %}
-  <tr>
-    <td><span class="partner-badge">{{ exc.partner_id | partner_label }}</span></td>
-    <td><span class="chip chip--{{ exc.exception_class }}">{{ exc.class_label }}</span></td>
-    <td style="font-family:monospace;font-size:13px;">{{ (exc.po_number | display_id(exc.partner_id)) or '—' }}</td>
-    <td style="font-family:monospace;font-size:13px;">{{ exc.sku or '—' }}</td>
-    <td style="font-size:13px;">{{ (exc.invoice_number | display_id(exc.partner_id)) or '—' }}</td>
-    <td class="td--dollar {{ 'td--zero' if exc.dollar_impact == 0 else '' }}">{{ exc.dollar_fmt }}</td>
-    <td style="font-size:13px;">
+  <tr role="row">
+    <td role="cell"><span class="partner-badge">{{ exc.partner_id | partner_label }}</span></td>
+    <td role="cell" data-label="Exception type"><span class="chip chip--{{ exc.exception_class }}">{{ exc.class_label }}</span></td>
+    <td role="cell" data-label="PO number" style="font-family:monospace;font-size:13px;">{{ (exc.po_number | display_id(exc.partner_id)) or '—' }}</td>
+    <td role="cell" data-label="SKU" style="font-family:monospace;font-size:13px;">{{ exc.sku or '—' }}</td>
+    <td role="cell" data-label="Invoice" style="font-size:13px;">{{ (exc.invoice_number | display_id(exc.partner_id)) or '—' }}</td>
+    <td role="cell" data-label="Dollar impact" class="td--dollar {{ 'td--zero' if exc.dollar_impact == 0 else '' }}">{{ exc.dollar_fmt }}</td>
+    <td role="cell" data-label="Dispute window" style="font-size:13px;">
       {% if exc.dispute_window_expires_at %}
         {% if exc.dispute_urgent %}
           <span class="urgent-badge">{{ exc.dispute_window_expires_at }}</span>
@@ -21,8 +21,8 @@
   </tr>
   {% endfor %}
 {% else %}
-  <tr>
-    <td colspan="7" style="text-align:center;padding:32px;color:var(--text-secondary);font-size:14px;">
+  <tr role="row">
+    <td role="cell" colspan="7" style="text-align:center;padding:32px;color:var(--text-secondary);font-size:14px;">
       No exceptions match the current filter.
     </td>
   </tr>

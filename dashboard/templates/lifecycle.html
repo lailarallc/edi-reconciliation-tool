@@ -12,9 +12,9 @@
   <div class="page-header__eyebrow">Portfolio Visual</div>
   <h1 class="page-header__title">PO Lifecycle</h1>
   <p class="page-header__sub">
-    Ordered &rarr; Shipped &rarr; Invoiced &rarr; Paid — where quantities diverge in a synthetic test corpus with planted errors.
+    Ordered &rarr; Shipped &rarr; Invoiced &rarr; Paid: where quantities diverge in a synthetic test corpus with planted errors.
     {% if not db_ok %}
-    <span class="note--muted">(Showing canonical example — connect to Postgres for live corpus data.)</span>
+    <span class="note--muted">(Showing canonical example: connect to Postgres for live corpus data.)</span>
     {% endif %}
   </p>
 </div>
@@ -40,7 +40,7 @@
   <!-- D3 renders the SVG into this container -->
   <div id="lifecycle-visual" class="lifecycle-visual"></div>
   <p class="chart-footnote" style="font-family:'Source Sans 3',sans-serif;font-size:11px;font-style:italic;color:var(--text-secondary);margin-top:12px;">
-    Source: EDI reconciliation engine — all PO lines in corpus, no exclusions. Quantities are unit counts at each lifecycle stage; dollar values derived from invoice line amounts and attached to errors planted at a {{ planting_rate_pct }} rate in a test corpus — not an estimate of any brand's loss.<br>
+    Source: EDI reconciliation engine, all PO lines in corpus, no exclusions. Quantities are unit counts at each lifecycle stage; dollar values derived from invoice line amounts and attached to errors planted at a {{ planting_rate_pct }} rate in a test corpus, not an estimate of any brand's loss.<br>
     Data: Cinderhaven Provisions, a synthetic demonstration dataset (not a client).
   </p>
 </section>
@@ -53,19 +53,19 @@
   </div>
   <p id="drilldown-meta" class="note--muted" style="margin:0 0 16px;"></p>
   <div class="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>Partner</th>
-          <th>Exception type</th>
-          <th>PO number</th>
-          <th>SKU</th>
-          <th>Invoice</th>
-          <th style="text-align:right;">Dollar impact</th>
-          <th>Dispute window</th>
+    <table role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader">Partner</th>
+          <th role="columnheader">Exception type</th>
+          <th role="columnheader">PO number</th>
+          <th role="columnheader">SKU</th>
+          <th role="columnheader">Invoice</th>
+          <th role="columnheader" style="text-align:right;">Dollar impact</th>
+          <th role="columnheader">Dispute window</th>
         </tr>
       </thead>
-      <tbody id="drilldown-rows"></tbody>
+      <tbody id="drilldown-rows" role="rowgroup"></tbody>
     </table>
   </div>
   <div style="text-align:center;margin-top:16px;">

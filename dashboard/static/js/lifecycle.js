@@ -127,7 +127,7 @@
       .style("font-size", "18px")
       .style("font-weight", "700")
       .style("fill", C.ink)
-      .text("PO Lifecycle — Four-Way EDI Match");
+      .text("PO Lifecycle: Four-Way EDI Match");
 
     svg.append("text")
       .attr("x", 20).attr("y", 54)
@@ -137,8 +137,8 @@
       .text(data.source === "live"
         ? "Live from exception mart (edi_marts.int_four_way_match)"
         : data.source === "validation-fallback"
-          ? "Canonical example — live data failed validation (PAID > INVOICED)"
-          : "Canonical example — connect to Postgres and run dbt for live numbers");
+          ? "Canonical example: live data failed validation (PAID > INVOICED)"
+          : "Canonical example: connect to Postgres and run dbt for live numbers");
 
     STAGES.forEach(function (stage, i) {
       var cx = BOX_CX[i];
@@ -285,19 +285,27 @@
       .text("Synthetic test corpus" +
         (data.planting_rate_pct ? ", errors planted at " + data.planting_rate_pct : "") +
         (data.partner_labels && data.partner_labels.length
-          ? " — " + data.partner_labels.join(" · ") : "") +
+          ? ": " + data.partner_labels.join(" · ") : "") +
         ". UoM normalized to cases before comparison.");
   }
 
+  // Column names for each cell's data-label, read from the table's own header
+  // row: the phone layout prints them beside each value.
+  function columnLabels() {
+    var ths = document.querySelectorAll("#lifecycle-drilldown thead th");
+    return Array.prototype.map.call(ths, function(th) { return esc(th.textContent.trim()); });
+  }
+
   function rowHtml(row) {
-    var html = "<tr>";
-    html += '<td><span class="partner-badge">' + esc(row.partner_label) + "</span></td>";
-    html += '<td><span class="chip chip--' + esc(row.exception_class) + '">' + esc(row.class_label) + "</span></td>";
-    html += "<td>" + esc(row.po_display || "—") + "</td>";
-    html += "<td>" + esc(row.sku || "—") + "</td>";
-    html += "<td>" + esc(row.invoice_display || "—") + "</td>";
-    html += '<td class="td--dollar">' + esc(row.dollar_fmt) + "</td>";
-    html += "<td>";
+    var L = columnLabels();
+    var html = '<tr role="row">';
+    html += '<td role="cell"><span class="partner-badge">' + esc(row.partner_label) + "</span></td>";
+    html += '<td role="cell" data-label="' + L[1] + '"><span class="chip chip--' + esc(row.exception_class) + '">' + esc(row.class_label) + "</span></td>";
+    html += '<td role="cell" data-label="' + L[2] + '">' + esc(row.po_display || "—") + "</td>";
+    html += '<td role="cell" data-label="' + L[3] + '">' + esc(row.sku || "—") + "</td>";
+    html += '<td role="cell" data-label="' + L[4] + '">' + esc(row.invoice_display || "—") + "</td>";
+    html += '<td role="cell" data-label="' + L[5] + '" class="td--dollar">' + esc(row.dollar_fmt) + "</td>";
+    html += '<td role="cell" data-label="' + L[6] + '">';
     if (row.dispute_urgent) {
       html += '<span class="urgent-badge">' + esc(row.dispute_window_expires_at || "—") + "</span>";
     } else if (row.dispute_window_expires_at) {
@@ -338,7 +346,7 @@
         var rows = (res && res.rows) || [];
         dd.total = (res && res.total) || 0;
         if (!append && rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#595959;">No matching orders found.</td></tr>';
+          tbody.innerHTML = '<tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:20px;color:#595959;">No matching orders found.</td></tr>';
           updateDrilldownMeta();
           return;
         }
@@ -352,7 +360,7 @@
       })
       .catch(function() {
         if (!append) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#b82d4a;">Failed to load drill-down data.</td></tr>';
+          tbody.innerHTML = '<tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:20px;color:#b82d4a;">Failed to load drill-down data.</td></tr>';
         }
       });
   }
@@ -365,9 +373,9 @@
     if (!section || !title || !tbody) return;
 
     dd = { callout: calloutIndex, offset: 0, loaded: 0, total: 0 };
-    title.textContent = CALLOUT_LABELS[calloutIndex] + " — Matching Orders";
+    title.textContent = CALLOUT_LABELS[calloutIndex] + ": Matching Orders";
     if (meta) meta.textContent = "";
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#595959;">Loading…</td></tr>';
+    tbody.innerHTML = '<tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:20px;color:#595959;">Loading…</td></tr>';
     section.style.display = "block";
     section.scrollIntoView({ behavior: "smooth", block: "start" });
 
