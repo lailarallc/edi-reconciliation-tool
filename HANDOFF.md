@@ -679,3 +679,12 @@ work.
 
 **Next:** Owner ruling on releasing the blog samples (C:/Users/mssha/projects/published/edi-blog-samples-20261206/). Not checked live: 375px layout, pagination past page one, date filters other than full corpus. L1 not started.
 
+## 2026-12-09 — L1 built on branch multiflag: more than one flag per line; PR open, nothing on production
+
+**Did:** Rule first (76f727b, DECISIONS 2026-12-09), then 0518700 models + integration tests, 95fcbd5 validator notes, c192afb method notes on /, /catalog, failure_patterns.md. Every line check is its own flag beside the unchanged match_status; a line's dollars count once, on its first flag (later flags: dollar_impact 0, own gap in flag_dollars). Short pay unchanged.
+
+**Numbers (production read-only, in-query build; matched by a dbt build on a local copy from a read-only dump):** fct_exceptions 26,688 → 36,006 rows; dollars $4,877,038 → $4,877,038. qty_mismatch 5,380 → 6,285; shipped_not_invoiced 0 → 7,801 (all $0 counted); uom_mismatch 2,421 → 3,033; others unchanged. Later-flag gaps not counted: $232,233. Strict recall: SNI hidden 861 → 15; UoM hidden 612 → 0; mapping-drift misses 7 → 3.
+
+**Tests:** unit 280 passed / 49 skipped (DB env cleared); integration tests/test_matching.py 46/46 on the local copy (main: 41/41); dbt build 71/71 locally.
+
+**Next (Shawn):** rulings on the cleared drift misses vs the 2026-12-06 "Do not", the $0 shipped-vs-invoiced card, and the blog post's figures; then production: build int_four_way_match + fct_exceptions into a new schema, gate, swap, with merge. Merging alone deploys text that the live marts would not match.

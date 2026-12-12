@@ -19,6 +19,16 @@
 --   carry a positive dollar_impact. Aggregations must not net directions —
 --   sum abs() for exposure. missing_997_ack is operational only — 0.
 --
+-- More than one flag per line (2026-12-09): the four line classes
+-- (ordered_not_asnd, uom_mismatch, qty_mismatch, shipped_not_invoiced) each
+-- read their own flag in int_four_way_match, so one line can be several rows.
+-- A line's dollars count once, on its first flag (int_four_way_match.first_flag):
+--   flag_dollars    — this flag's own gap, whether or not it is counted
+--   dollars_counted — true on the row that carries the line's dollars
+--   dollar_impact   — flag_dollars where dollars_counted, else 0
+-- so every sum of dollar_impact counts a line once. Short pay, 852 and 997
+-- rows carry their dollars as before (dollars_counted true).
+--
 -- dispute_window:
 --   short_pay: 30 days from payment_date (820 date)
 --   chargebacks (shipped_not_invoiced, ordered_not_asnd, uom_mismatch): 60 days from doc date
@@ -65,14 +75,15 @@ ordered_not_asnd as (
         po_number,
         sku,
         'ordered_not_asnd'                          as exception_class,
-        ordered_qty * unit_price                    as dollar_impact,
+        ordered_qty * unit_price                    as flag_dollars,
         60                                          as dispute_window_days,
         -- no ASN exists for this class, so asn_date is NULL; use PO date instead
         po_date                                     as dispute_date_anchor,
         null::text                                  as invoice_number,
-        match_status
+        match_status,
+        first_flag = 'ordered_not_asnd'             as dollars_counted
     from four_way
-    where match_status = 'ordered_not_asnd'
+    where not has_asn
 ),
 
 -- ---------------------------------------------------------------------------
@@ -86,14 +97,15 @@ shipped_not_invoiced as (
         po_number,
         sku,
         'shipped_not_invoiced'                      as exception_class,
-        shipped_vs_invoiced_delta * unit_price       as dollar_impact,
+        shipped_vs_invoiced_delta * unit_price       as flag_dollars,
         60                                          as dispute_window_days,
         -- clock from ship date: brand shipped, discrepancy originates at the dock
         asn_date                                    as dispute_date_anchor,
         invoice_number,
-        match_status
+        match_status,
+        first_flag = 'shipped_not_invoiced'         as dollars_counted
     from four_way
-    where match_status = 'shipped_not_invoiced'
+    where is_shipped_not_invoiced
 ),
 
 -- ---------------------------------------------------------------------------
@@ -109,11 +121,12 @@ short_pay as (
         f.po_number,
         f.sku,
         'short_pay'                                 as exception_class,
-        abs(f.invoice_vs_paid_delta)                as dollar_impact,
+        abs(f.invoice_vs_paid_delta)                as flag_dollars,
         30                                          as dispute_window_days,
         lp.max_payment_date                         as dispute_date_anchor,
         f.invoice_number,
-        f.match_status
+        f.match_status,
+        true                                        as dollars_counted
     from four_way f
     left join latest_payment lp
         on lp.partner_id         = f.partner_id
@@ -134,14 +147,17 @@ uom_mismatch as (
         'uom_mismatch'                              as exception_class,
         -- the leg that diverged: 856 (shipped) or 810 (invoiced) vs ordered
         abs(case when uom_leg = '810' then ordered_vs_invoiced_delta
-                 else ordered_vs_shipped_delta end) * unit_price as dollar_impact,
+                 else ordered_vs_shipped_delta end) * unit_price as flag_dollars,
         60                                          as dispute_window_days,
-        -- clock from ship date: UoM divergence is detected from the ASN documents
-        asn_date                                    as dispute_date_anchor,
+        -- clock from ship date: UoM divergence is detected from the ASN documents.
+        -- A line with no ASN (810-leg flag behind missing ASN, 2026-12-09) uses
+        -- the PO date, as ordered_not_asnd does.
+        coalesce(asn_date, po_date)                 as dispute_date_anchor,
         invoice_number,
-        match_status
+        match_status,
+        first_flag = 'uom_mismatch'                 as dollars_counted
     from four_way
-    where match_status = 'uom_mismatch'
+    where is_uom_mismatch
 ),
 
 -- ---------------------------------------------------------------------------
@@ -153,14 +169,15 @@ qty_mismatch as (
         po_number,
         sku,
         'qty_mismatch'                              as exception_class,
-        abs(ordered_vs_shipped_delta) * unit_price  as dollar_impact,
+        abs(ordered_vs_shipped_delta) * unit_price  as flag_dollars,
         60                                          as dispute_window_days,
         -- clock from ship date: quantity variance is a shipment-vs-order issue
         asn_date                                    as dispute_date_anchor,
         invoice_number,
-        match_status
+        match_status,
+        first_flag = 'qty_mismatch'                 as dollars_counted
     from four_way
-    where match_status = 'qty_mismatch'
+    where is_qty_mismatch
 ),
 
 -- ---------------------------------------------------------------------------
@@ -174,11 +191,12 @@ exc_852 as (
         '852_discrepancy'                           as exception_class,
         -- unexplained gap × avg 810 unit price; the explained part is already
         -- counted under ordered_not_asnd (ruling 2026-12-05)
-        abs(m.unexplained_qty) * coalesce(p.avg_price, 0) as dollar_impact,
+        abs(m.unexplained_qty) * coalesce(p.avg_price, 0) as flag_dollars,
         null::integer                               as dispute_window_days,
         null::date                                  as dispute_date_anchor,
         null::text                                  as invoice_number,
-        '852_discrepancy'                           as match_status
+        '852_discrepancy'                           as match_status,
+        true                                        as dollars_counted
     from match_852 m
     left join avg_invoice_price p
         on p.partner_id = m.partner_id
@@ -195,13 +213,14 @@ exc_997 as (
         null::text                                  as po_number,
         null::text                                  as sku,
         'missing_997_ack'                           as exception_class,
-        0::numeric                                  as dollar_impact,
+        0::numeric                                  as flag_dollars,
         null::integer                               as dispute_window_days,
         -- doc_date anchors DATE FILTERING only; dispute_window_days stays null,
         -- so expiry stays null and the class still carries no dispute clock.
         doc_date                                    as dispute_date_anchor,
         null::text                                  as invoice_number,
-        'missing_997_ack'                           as match_status
+        'missing_997_ack'                           as match_status,
+        true                                        as dollars_counted
     from match_997
     where ack_missing_or_late
 ),
@@ -231,7 +250,9 @@ select
     po_number,
     sku,
     invoice_number,
-    dollar_impact,
+    case when dollars_counted then flag_dollars else 0 end as dollar_impact,
+    flag_dollars,
+    dollars_counted,
     dispute_window_days,
     dispute_date_anchor,
     -- expiry = dispute_date_anchor + window; null when no anchor or no window
