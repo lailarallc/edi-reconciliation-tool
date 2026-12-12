@@ -274,9 +274,20 @@ def test_recall_table_says_sni_plants_hidden_behind_a_uom_flag():
             _row("short_pay", partner="UNFI", po="DPO-UNFI-001409")]
     r = validate(entries, mart, docs)
     assert r.class_recall["shipped-not-invoiced"].invisible == 2 and r.passed
-    assert ("Note: 1 planted shipped-not-invoiced errors are hidden behind a uom mismatch flag "
-            "on their PO: each line shows one status, and the UoM check runs first. "
-            "1 more show no flag that would hide them.") in format_report(r)
+    assert ("Note: 1 planted shipped-not-invoiced errors show only a uom mismatch flag "
+            "on their PO, not their own. 1 more show no flag that would hide them.") in format_report(r)
+
+
+def test_no_hidden_behind_claim_when_no_plant_is_hidden():
+    """Multi-flag (2026-12-09): with nothing hidden behind another flag, the note
+    names only the plants that show no flag, not "0 ... hidden behind"."""
+    from corpus.validate import format_report
+    entries = [_entry("shipped-not-invoiced", partner="unfi", isa="000002011", batch=7, doc_type="856")]
+    docs = {("UNFI", 7, "000002011"): {"pos": {"DPO-UNFI-001409"}, "sku": None}}
+    rep = format_report(validate(entries, [_row("short_pay", partner="UNFI", po="DPO-UNFI-001409")], docs))
+    assert ("Note: 1 planted shipped-not-invoiced errors are invisible and show no flag "
+            "that would hide them.") in rep
+    assert "hidden behind" not in rep
 
 
 def test_recall_table_names_the_cause_of_a_miss_that_shares_its_po():

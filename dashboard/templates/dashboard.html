@@ -88,7 +88,8 @@
         {% if split_852 %}<span class="split-852" style="font-size:11px;color:var(--text-secondary);">{{ split_852.flagged }} of {{ split_852.item_count }} items over 5% unexplained. Sell-through minus ASN-shipped: {{ "{:+,}".format(split_852.gap) }} eaches = {{ "{:+,}".format(split_852.explained) }} explained (orders already reported without an ASN) {{ "{:+,}".format(split_852.unexplained) }} unexplained.</span><br>{% endif %}
         <span class="limit-852" style="font-size:11px;color:var(--text-secondary);">Limit: a gap under 5% cannot be told apart from stock still in the pipeline.{% if recall_852 %} Planted cuts: {{ recall_852.above_line }} item{{ 's' if recall_852.above_line != 1 else '' }} above 5%, {{ recall_852.found }} found; {{ recall_852.below_line }} below 5%, not expected to show.{% endif %}</span><br>
         {% elif card.exposure %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}<br>
-        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>
+        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>{% if card.exception_class == 'shipped_not_invoiced' %}<br>
+        <span class="first-flag-note" style="font-size:11px;color:var(--text-secondary);">Its dollars are counted under each line's first flag.</span>{% endif %}
         {% else %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}
         {% endif %}
       </div>
@@ -174,13 +175,12 @@
   </div>
 
   <p class="cascade-footnote" style="font-size:13px;color:var(--text-secondary);margin-top:16px;max-width:720px;line-height:1.5;">
-    <strong>Cascade semantics.</strong> The matching engine assigns exactly one status per PO line,
-    evaluated in precedence order: missing ASN &rarr; missing invoice &rarr; UoM mismatch &rarr; quantity
-    mismatch &rarr; shipped vs. invoiced gap &rarr; missing payment. A line failing an earlier
-    check is never evaluated against later checks — the first failure is the one that matters
-    for triage. Per-class counts therefore reflect the <em>primary</em> failure mode, not every
-    possible divergence on that line. Short pay is outside this order: it is a second flag,
-    tested on every line that has an invoice and a payment, whatever the line's main status.
+    <strong>Cascade semantics.</strong> Every check runs on every PO line that has the documents it
+    compares (rule set 2026-12-09), so a line can carry more than one flag and each counts in its
+    class. A line's dollars count once, on its first flag in the order missing ASN &rarr; UoM
+    mismatch &rarr; quantity mismatch &rarr; shipped vs. invoiced gap: a later flag adds to its
+    class's count and $0 to its dollars. Short pay is a second flag, tested on every line that has
+    an invoice and a payment, and keeps its own dollars: it is the payment, not the quantity.
   </p>
 
 </section>

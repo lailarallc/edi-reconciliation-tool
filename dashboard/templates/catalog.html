@@ -220,14 +220,15 @@
   </p>
 
   <p class="cascade-footnote" style="font-size:13px;color:var(--text-secondary);margin-top:16px;max-width:720px;line-height:1.5;">
-    <strong>Cascade semantics.</strong> The matching engine assigns exactly one status per PO line,
-    evaluated in precedence order: missing ASN &rarr; missing invoice &rarr; UoM mismatch &rarr; quantity
-    mismatch &rarr; shipped vs. invoiced gap &rarr; missing payment. A line failing an earlier
-    check is never evaluated against later checks — the first failure is the one that matters
-    for triage. Short pay is the exception (rule set 2026-12-05, before the rebuild it governs): it
-    is a second flag, checked on every line that has an invoice and a payment, whatever its main
-    status. A line keeps its one main status, so the other classes' counts do not move; an order
-    can be short-paid and short-shipped at once, and both now show. Quantity checks allow no gap
+    <strong>Cascade semantics.</strong> Every check runs on every PO line that has the documents it
+    compares (rule set 2026-12-09, before any count under it was seen): missing ASN, UoM mismatch
+    (ship notice or invoice in another unit), quantity mismatch, shipped vs. invoiced gap. A line can
+    carry more than one flag, and each counts in its class. A line's dollars count once, on its first
+    flag in that order; a later flag adds to its class's count and $0 to its dollars, so no dollar is
+    counted twice. Until 2026-12-09 a line failing an earlier check was never evaluated against later
+    ones. Short pay (rule set 2026-12-05) is a second flag, checked on every line that has an invoice
+    and a payment, whatever its main status; it keeps its own dollars, because it is the payment,
+    not the quantity. An order can be short-paid and short-shipped at once, and both show. Quantity checks allow no gap
     (0 cases, rule set 2026-12-06): documents carry whole cases, so a line matches or is flagged. A credit memo is netted against the invoice
     it credits (rule set 2026-12-05): an invoiced quantity is the invoices' quantity minus the credit
     memos' quantity, so an original, its credit and a rebill count once. Mapping drift has no class of its own: a corrupted ASN item code leaves the PO
@@ -247,9 +248,10 @@
     check is a lifetime total per item, so it has no PO or batch of its own; the item is the one
     on the planted 852 line. For a missing 997 the match is partner, batch and the acknowledged
     document. A row for a different partner, batch, PO or item does not count, and nothing falls
-    back to "some row of this class exists". Each line shows one status, so a planted error on a
-    line already flagged by an earlier check is counted as hidden behind that flag, not as missed,
-    and the recall table names the flag; showing more than one flag per line is a later job. Misses
+    back to "some row of this class exists". A line can carry more than one flag (2026-12-09), so a
+    planted error on a line already flagged by an earlier check is found by its own flag; a planted
+    error whose own check cannot fire is counted as invisible, not missed, and the recall table
+    names it. Misses
     are reported as misses, with their cause: the mapping-drift misses are two planted errors on
     one line of a split shipment. Recall is reported per planted class, under the
     previous rule and this one side by side. No detection check is changed after the numbers are seen.

@@ -6,11 +6,11 @@ one of its expected exception classes — or is correctly classified as
 expected-invisible.
 
 The expected-surface map encodes the relationship between what the injector
-plants and what the four-way match engine can detect.  The single-status CASE
-cascade in int_four_way_match.sql is intentional and correct: a line failing
-an earlier leg (e.g. qty_mismatch) never reaches later checks (e.g.
-shipped_not_invoiced).  This validator treats that as a design property, not
-a bug.
+plants and what the four-way match engine can detect.  Since 2026-12-09 each
+line check in int_four_way_match.sql is its own flag beside the line's main
+status (match_status), so a line can show several classes; before that a line
+failing an earlier leg (e.g. qty_mismatch) never reached later checks (e.g.
+shipped_not_invoiced).
 
 Usage (via Makefile):
     python -m corpus.validate --ledger corpus/output/discrepancy_ledger.csv --schema edi_marts
@@ -459,10 +459,12 @@ _FOUND_AS_WHY = {
 }
 
 
-# The flag that hides a planted class on its line, and why (one status per line).
+# The flag a planted class was hidden behind when each line showed one status.
+# Since 2026-12-09 every check is its own flag, so a count here means the
+# plant's own check did not fire on a PO that does carry this other flag.
 _HIDDEN_BY = {
-    "shipped-not-invoiced": ("uom_mismatch", "a", "the UoM check runs first"),
-    "uom-mismatch": ("ordered_not_asnd", "an", "the line has no ASN"),
+    "shipped-not-invoiced": ("uom_mismatch", "a"),
+    "uom-mismatch": ("ordered_not_asnd", "an"),
 }
 # Why planted errors of a class are missed.
 _MISS_WHY = {
@@ -495,14 +497,16 @@ def _found_as_notes(vr: ValidationResult) -> list[str]:
         cr = vr.class_recall.get(cls)
         if not cr or not cr.hidden_behind or cls not in _HIDDEN_BY:
             continue
-        hider, article, why = _HIDDEN_BY[cls]
+        hider, article = _HIDDEN_BY[cls]
         hidden = sum(n for k, n in cr.hidden_behind.items() if hider in k.split(" + "))
         rest = sum(cr.hidden_behind.values()) - hidden
-        notes.append(f"  Note: {hidden:,} planted {cls} errors are hidden behind "
-                     f"{article} {_mart_name(hider)} flag on their PO: "
-                     f"each line shows one status, "
-                     f"and {why}."
-                     + (f" {rest:,} more show no flag that would hide them." if rest else ""))
+        if hidden:
+            notes.append(f"  Note: {hidden:,} planted {cls} errors show only "
+                         f"{article} {_mart_name(hider)} flag on their PO, not their own."
+                         + (f" {rest:,} more show no flag that would hide them." if rest else ""))
+        else:
+            notes.append(f"  Note: {rest:,} planted {cls} errors are invisible and show "
+                         f"no flag that would hide them.")
     for cls in _CLASS_ORDER:
         cr = vr.class_recall.get(cls)
         if not cr or not cr.misses:

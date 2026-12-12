@@ -87,6 +87,16 @@ def test_each_of_the_four_class_totals_carries_the_planted_note_and_rate(client,
         assert "dollars on errors planted at 30%, test corpus" in card, f"{label} card: {card}"
 
 
+def test_shipped_vs_invoiced_card_says_dollars_count_under_the_first_flag(client, fake_db):
+    # owner ruling 2026-12-09: the card shows $0 because a line's dollars
+    # count once, on its first flag; the card says so.
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/").text)).split())
+    note = "Its dollars are counted under each line's first flag."
+    i = text.index("Shipped vs. Invoiced Gap $2.0M")
+    assert note in text[i:i + 220]
+    assert text.count(note) == 1, "note belongs on the shipped vs. invoiced card only"
+
+
 # --- item 2: missing 997 as a rate with the count beside it -----------------
 
 def test_missing_997_card_shows_rate_with_count(client, monkeypatch):
@@ -194,8 +204,16 @@ def test_dashboard_states_the_zero_case_tolerance(client, fake_db):
 
 def test_methodology_states_short_pay_is_a_second_flag(client):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get("/catalog").text)).split())
-    assert "it is a second flag, checked on every line that has an invoice and a payment" in text
-    assert "the other classes' counts do not move" in text
+    assert "is a second flag, checked on every line that has an invoice and a payment" in text
+
+
+def test_methodology_states_more_than_one_flag_per_line_and_dollars_once(client, fake_db):
+    # rule set 2026-12-09: every check is its own flag; a line's dollars count once
+    for page in ("/", "/catalog"):
+        text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", client.get(page).text)).split()).lower()
+        assert "a line can carry more than one flag" in text, page
+        assert "a later flag adds to its class's count and $0 to its dollars" in text, page
+        assert "assigns exactly one status per PO line" not in text, page
 
 
 def test_852_card_shows_explained_and_unexplained_parts(client, monkeypatch):

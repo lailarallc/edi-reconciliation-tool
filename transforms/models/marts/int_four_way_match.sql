@@ -197,16 +197,32 @@ final as (
             else 'matched'
         end                                                      as match_status,
 
+        -- More than one flag per line (2026-12-09): each check below is tested
+        -- wherever the documents it compares exist, whatever match_status says.
+        -- match_status above is unchanged and stays the line's main status.
+        -- uom_leg is set wherever the UoM flag is; 856 named when both legs apply.
         case
-            when has_asn and has_invoice
+            when has_asn
                  and abs(ordered_qty - shipped_qty_normalized) > {{ qty_tol }}
                  and shipped_uom is not null and shipped_uom != po_uom
                 then '856'
-            when has_asn and has_invoice
+            when has_invoice
                  and abs(ordered_qty - invoiced_qty_normalized) > {{ qty_tol }}
                  and invoiced_uom is not null and invoiced_uom != po_uom
                 then '810'
         end                                                      as uom_leg,
+
+        -- quantity mismatch: order vs ship notice, ship notice in the PO's UoM
+        -- (an 856 in another UoM is the UoM flag's 856 leg instead)
+        coalesce(has_asn
+                 and abs(ordered_qty - shipped_qty_normalized) > {{ qty_tol }}
+                 and not (shipped_uom is not null and shipped_uom != po_uom),
+                 false)                                          as is_qty_mismatch,
+
+        -- shipped vs. invoiced gap: both documents present
+        coalesce(has_asn and has_invoice
+                 and abs(shipped_qty_normalized - invoiced_qty_normalized) > {{ qty_tol }},
+                 false)                                          as is_shipped_not_invoiced,
 
         -- Short pay as a second flag (owner ruling 2026-12-05): checked on every
         -- line with an invoice and a payment, whatever match_status says. The
@@ -217,6 +233,22 @@ final as (
                  false)                                          as is_short_pay
 
     from joined
+),
+
+flagged as (
+    select
+        *,
+        uom_leg is not null                                      as is_uom_mismatch,
+        -- the flag that carries the line's quantity dollars (once per line):
+        -- the first that fires in cascade order. Equals match_status whenever
+        -- match_status is one of these four classes.
+        case
+            when not has_asn            then 'ordered_not_asnd'
+            when uom_leg is not null    then 'uom_mismatch'
+            when is_qty_mismatch        then 'qty_mismatch'
+            when is_shipped_not_invoiced then 'shipped_not_invoiced'
+        end                                                      as first_flag
+    from final
 )
 
-select * from final
+select * from flagged

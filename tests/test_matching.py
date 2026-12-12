@@ -183,12 +183,31 @@ class TestFourWayMatch:
         """)
         assert bad == 0, f"{bad} exact-eaches invoices for non-12 packs normalize away from the order"
 
-    def test_uom_leg_set_exactly_on_uom_mismatch_rows(self):
+    def test_uom_leg_set_exactly_on_uom_flagged_rows(self):
+        """Multi-flag (2026-12-09): uom_leg is set wherever the UoM flag is,
+        which includes every line whose main status is uom_mismatch."""
         bad = _scalar("""
             select count(*) from edi_marts.int_four_way_match
-            where (match_status = 'uom_mismatch') != (uom_leg is not null)
+            where is_uom_mismatch != (uom_leg is not null)
+               or (match_status = 'uom_mismatch' and not is_uom_mismatch)
         """)
         assert bad == 0
+
+    def test_first_flag_is_the_main_status_where_that_is_a_line_class(self):
+        bad = _scalar("""
+            select count(*) from edi_marts.int_four_way_match
+            where match_status in ('ordered_not_asnd', 'uom_mismatch', 'qty_mismatch', 'shipped_not_invoiced')
+              and first_flag is distinct from match_status
+        """)
+        assert bad == 0
+
+    def test_a_line_can_carry_more_than_one_flag(self):
+        """Multi-flag (2026-12-09): checks after the main status still run."""
+        multi = _scalar("""
+            select count(*) from edi_marts.int_four_way_match
+            where match_status = 'qty_mismatch' and is_shipped_not_invoiced
+        """)
+        assert multi > 0
 
     def test_a_credited_and_rebilled_order_counts_its_invoice_once(self):
         """Ruling 2026-12-05: original + credit memo + rebill is invoiced once,
@@ -494,12 +513,50 @@ class TestFctExceptions:
                             where is_short_pay and match_status <> 'short_pay'""")
         assert hidden > 0
 
-    def test_other_class_counts_follow_the_main_status_only(self):
-        """The second flag must not move any other class: each equals its main-status count."""
-        for cls in ("ordered_not_asnd", "shipped_not_invoiced", "uom_mismatch", "qty_mismatch"):
+    def test_line_class_rows_equal_their_flags(self):
+        """Multi-flag (2026-12-09): each line class has one row per flagged line,
+        whatever the line's main status. (Until then: one per main status.)"""
+        flags = {"ordered_not_asnd": "not has_asn", "uom_mismatch": "is_uom_mismatch",
+                 "qty_mismatch": "is_qty_mismatch", "shipped_not_invoiced": "is_shipped_not_invoiced"}
+        for cls, flag in flags.items():
             fct = _scalar(f"select count(*) from edi_marts.fct_exceptions where exception_class = '{cls}'")
-            fw = _scalar(f"select count(*) from edi_marts.int_four_way_match where match_status = '{cls}'")
+            fw = _scalar(f"select count(*) from edi_marts.int_four_way_match where {flag}")
             assert fct == fw, cls
+
+    def test_main_status_rows_keep_their_dollars(self):
+        """A row whose class is the line's main status carries the line's dollars,
+        so every class's dollars on main-status rows are what they were before."""
+        bad = _scalar("""
+            select count(*) from edi_marts.fct_exceptions
+            where exception_class = match_status
+              and (not dollars_counted or dollar_impact != flag_dollars)
+        """)
+        assert bad == 0
+
+    def test_a_later_flag_on_a_line_carries_no_dollars(self):
+        """A line's dollars count once (2026-12-09): later flags have dollar_impact 0."""
+        bad = _scalar("""
+            select count(*) from edi_marts.fct_exceptions
+            where not dollars_counted and dollar_impact != 0
+        """)
+        later = _scalar("select count(*) from edi_marts.fct_exceptions where not dollars_counted")
+        assert bad == 0 and later > 0
+
+    def test_each_line_counts_its_quantity_dollars_at_most_once(self):
+        bad = _scalar("""
+            with counted as (
+                select partner_id, po_number, sku, count(*) n
+                from edi_marts.fct_exceptions
+                where dollars_counted
+                  and exception_class in ('ordered_not_asnd', 'uom_mismatch', 'qty_mismatch', 'shipped_not_invoiced')
+                group by 1, 2, 3),
+            lines as (
+                select partner_id, po_number, sku, count(*) n
+                from edi_marts.int_four_way_match group by 1, 2, 3)
+            select count(*) from counted c join lines l using (partner_id, po_number, sku)
+            where c.n > l.n
+        """)
+        assert bad == 0
 
     def test_chargeback_classes_have_dispute_anchor(self):
         """ordered_not_asnd, shipped_not_invoiced, uom_mismatch, qty_mismatch must
