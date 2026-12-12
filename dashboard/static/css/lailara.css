@@ -456,6 +456,11 @@ a:hover { color: var(--navy-hover); text-decoration: underline; }
   border-radius: 2px;
 }
 
+/* Bare wrapper for the catalog quick-reference table (no frame). */
+.table-scroll {
+  overflow-x: auto;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -962,4 +967,82 @@ tbody td {
 
 .catalog-drilldown-body {
   margin-top: 12px;
+}
+
+/* --------------------------------------------------------------------------
+ * Phones: every data table stacks each row as a block of labeled lines.
+ * Nothing scrolls sideways, in a box or otherwise (owner rule, 2026-12-09).
+ * The first cell (the partner, or the exception class) names the row and
+ * carries no label; the others print their column name from data-label.
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .table-wrapper,
+  .table-scroll { overflow-x: visible; }
+
+  .table-wrapper table,
+  .table-wrapper tbody,
+  .table-wrapper tr,
+  .table-wrapper td,
+  .table-scroll table,
+  .table-scroll tbody,
+  .table-scroll tr,
+  .table-scroll td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .table-wrapper thead,
+  .table-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .table-wrapper tbody tr,
+  .table-scroll tbody tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-wrapper tbody tr:last-child { border-bottom: none; }
+  .table-wrapper tbody td,
+  .table-scroll tbody td {
+    border: none;
+    padding: 4px 12px;
+  }
+  .table-wrapper td[data-label],
+  .table-scroll td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* A long class name wraps inside its chip rather than leave the block. */
+  .table-wrapper td[data-label] .chip { white-space: normal; }
+  .table-wrapper td[data-label]::before,
+  .table-scroll td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    /* Keeps a value made of several pieces together on the right. */
+    margin-right: auto;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--text-secondary);
+  }
+  /* A blank cell would leave a bare label with nothing beside it. */
+  .table-wrapper td[data-label]:empty,
+  .table-scroll td[data-label]:empty { display: none; }
+
+  /* Raw EDI examples wrap instead of scrolling sideways. */
+  .pattern-card__pre {
+    overflow-x: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }

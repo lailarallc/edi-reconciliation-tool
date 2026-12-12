@@ -185,23 +185,23 @@
 <section class="section">
   <h2 class="section-title">Quick Reference</h2>
 
-  <div style="overflow-x:auto;">
-    <table style="font-size:14px;">
-      <thead>
-        <tr>
-          <th>Exception class</th>
-          <th>Documents</th>
-          <th>Dollar impact formula</th>
-          <th>Dispute window</th>
+  <div class="table-scroll">
+    <table role="table" style="font-size:14px;">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader">Exception class</th>
+          <th role="columnheader">Documents</th>
+          <th role="columnheader">Dollar impact formula</th>
+          <th role="columnheader">Dispute window</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {% for p in patterns %}
-        <tr>
-          <td><code>{{ p.key }}</code></td>
-          <td>{{ p.documents }}</td>
-          <td><code>{{ p.impact_formula }}</code></td>
-          <td>
+        <tr role="row">
+          <td role="cell"><code>{{ p.key }}</code></td>
+          <td role="cell" data-label="Documents">{{ p.documents }}</td>
+          <td role="cell" data-label="Dollar impact formula"><code>{{ p.impact_formula }}</code></td>
+          <td role="cell" data-label="Dispute window">
             {% if p.dispute_days %}
             <span class="chip chip--warn" style="font-size:11px;">{{ p.dispute_window }}</span>
             {% else %}
@@ -298,20 +298,24 @@
     if (!rows || rows.length === 0) {
       return '<p style="text-align:center;padding:16px;color:#595959;">No matching orders for the selected filters.</p>';
     }
-    var html = '<div class="table-wrapper"><table><thead><tr>' +
-      '<th>Partner</th><th>Exception type</th><th>PO number</th>' +
-      '<th>SKU</th><th>Invoice</th><th style="text-align:right;">Dollar impact</th>' +
-      '<th>Dispute status</th></tr></thead><tbody>';
+    // One list of column names feeds the header row and each cell's
+    // data-label, which the phone layout prints beside the value.
+    var COLS = ["Partner", "Exception type", "PO number", "SKU", "Invoice", "Dollar impact", "Dispute status"];
+    var html = '<div class="table-wrapper"><table role="table"><thead role="rowgroup"><tr role="row">';
+    for (var c = 0; c < COLS.length; c++) {
+      html += '<th role="columnheader"' + (COLS[c] === "Dollar impact" ? ' style="text-align:right;"' : "") + ">" + COLS[c] + "</th>";
+    }
+    html += '</tr></thead><tbody role="rowgroup">';
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      html += "<tr>";
-      html += '<td><span class="partner-badge">' + esc(r.partner_label) + "</span></td>";
-      html += '<td><span class="chip chip--' + esc(r.exception_class) + '">' + esc(r.class_label) + "</span></td>";
-      html += "<td>" + esc(r.po_display || "—") + "</td>";
-      html += "<td>" + esc(r.sku || "—") + "</td>";
-      html += "<td>" + esc(r.invoice_display || "—") + "</td>";
-      html += '<td class="td--dollar">' + esc(r.dollar_fmt) + "</td>";
-      html += "<td>";
+      html += '<tr role="row">';
+      html += '<td role="cell"><span class="partner-badge">' + esc(r.partner_label) + "</span></td>";
+      html += '<td role="cell" data-label="' + COLS[1] + '"><span class="chip chip--' + esc(r.exception_class) + '">' + esc(r.class_label) + "</span></td>";
+      html += '<td role="cell" data-label="' + COLS[2] + '">' + esc(r.po_display || "—") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[3] + '">' + esc(r.sku || "—") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[4] + '">' + esc(r.invoice_display || "—") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[5] + '" class="td--dollar">' + esc(r.dollar_fmt) + "</td>";
+      html += '<td role="cell" data-label="' + COLS[6] + '">';
       if (r.dispute_urgent) {
         html += '<span class="urgent-badge">' + esc(r.dispute_window_expires_at || "—") + "</span>";
       } else if (r.dispute_window_expires_at) {
