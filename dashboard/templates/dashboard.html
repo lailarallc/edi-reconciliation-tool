@@ -155,19 +155,19 @@
   </form>
 
   <div class="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>Partner</th>
-          <th>Exception type</th>
-          <th>PO number</th>
-          <th>SKU</th>
-          <th>Invoice</th>
-          <th style="text-align:right;">Dollar impact</th>
-          <th>Dispute window</th>
+    <table role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader">Partner</th>
+          <th role="columnheader">Exception type</th>
+          <th role="columnheader">PO number</th>
+          <th role="columnheader">SKU</th>
+          <th role="columnheader">Invoice</th>
+          <th role="columnheader" style="text-align:right;">Dollar impact</th>
+          <th role="columnheader">Dispute window</th>
         </tr>
       </thead>
-      <tbody id="exception-rows">
+      <tbody id="exception-rows" role="rowgroup">
         {% include "_exception_rows.html" %}
       </tbody>
     </table>

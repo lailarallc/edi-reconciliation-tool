@@ -1,24 +1,24 @@
 {% if acks %}
 <div class="table-wrapper">
-  <table>
-    <thead>
-      <tr>
-        <th>Partner</th>
-        <th>Doc type</th>
-        <th>ISA control</th>
-        <th>Doc date</th>
-        <th>ACK status</th>
-        <th>ACK date</th>
+  <table role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader">Partner</th>
+        <th role="columnheader">Doc type</th>
+        <th role="columnheader">ISA control</th>
+        <th role="columnheader">Doc date</th>
+        <th role="columnheader">ACK status</th>
+        <th role="columnheader">ACK date</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {% for ack in acks %}
-      <tr>
-        <td><span class="partner-badge">{{ ack.partner_id | partner_label }}</span></td>
-        <td style="font-weight:600;font-size:13px;">{{ ack.document_type }}</td>
-        <td style="font-family:monospace;font-size:12px;">{{ ack.isa_control_number }}</td>
-        <td style="font-size:13px;">{{ ack.doc_date or '—' }}</td>
-        <td>
+      <tr role="row">
+        <td role="cell"><span class="partner-badge">{{ ack.partner_id | partner_label }}</span></td>
+        <td role="cell" data-label="Doc type" style="font-weight:600;font-size:13px;">{{ ack.document_type }}</td>
+        <td role="cell" data-label="ISA control" style="font-family:monospace;font-size:12px;">{{ ack.isa_control_number }}</td>
+        <td role="cell" data-label="Doc date" style="font-size:13px;">{{ ack.doc_date or '—' }}</td>
+        <td role="cell" data-label="ACK status">
           <span class="chip ack-chip--{{ ack.ack_status }}">
             {% if ack.ack_status == 'no_ack' %}missing
             {% elif ack.ack_status == 'rejected' %}rejected
@@ -27,7 +27,7 @@
             {% endif %}
           </span>
         </td>
-        <td style="font-size:13px;color:var(--text-secondary);">{{ ack.ack_date or '—' }}</td>
+        <td role="cell" data-label="ACK date" style="font-size:13px;color:var(--text-secondary);">{{ ack.ack_date or '—' }}</td>
       </tr>
       {% endfor %}
     </tbody>
