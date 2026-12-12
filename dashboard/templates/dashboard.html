@@ -8,7 +8,7 @@
   <div class="page-header__eyebrow">EDI Reconciliation</div>
   <h1 class="page-header__title">Exception Dashboard</h1>
   <p class="page-header__sub">
-    Where orders, shipments, invoices and payments disagree in a synthetic test corpus — ranked by the dollars attached to each planted error.
+    Where orders, shipments, invoices and payments disagree in a synthetic test corpus, ranked by the dollars attached to each planted error.
   </p>
 </div>
 
@@ -43,7 +43,7 @@
         <input type="date" id="date-start" name="date_start"
                value="{{ date_start or '' }}"
                min="{{ date_bounds.min_iso }}" max="{{ date_bounds.max_iso }}">
-        <span class="date-range-bar__sep">&ndash;</span>
+        <span class="date-range-bar__sep">-</span>
         <input type="date" id="date-end" name="date_end"
                value="{{ date_end or '' }}"
                min="{{ date_bounds.min_iso }}" max="{{ date_bounds.max_iso }}">
@@ -82,9 +82,9 @@
       <div class="exception-card__count">
         {% if card.ops_only and ack_rate %}of outbound transmissions unacknowledged within 48 hours: {{ "{:,}".format(ack_rate.unacked) }} of {{ "{:,}".format(ack_rate.transmissions) }}
         {% elif card.ops_only %}unacknowledged transmissions
-        {% elif card.exception_class == 'uom_mismatch' and card.exception_count == 0 %}none on the ASN or invoice — <a href="/catalog#uom_mismatch" style="color:var(--navy);">see methodology</a>
-        {% elif card.exception_class == '852_discrepancy' %}<span title="Lifetime sell-through gap (shipped vs. reported sell-through) — a timing signal, not included in the planted-error total.">{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}</span> <span class="no-dispute-tag" style="display:inline-block;font-size:10px;">Timing signal</span><br>
-        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>{% if date_start or date_end %} <span class="no-dispute-tag" style="display:inline-block;font-size:10px;" title="852 rows are lifetime (partner, SKU) aggregates with no per-period dates — this card always shows the full corpus.">Full corpus &mdash; not date-filterable</span>{% endif %}<br>
+        {% elif card.exception_class == 'uom_mismatch' and card.exception_count == 0 %}none on the ASN or invoice: <a href="/catalog#uom_mismatch" style="color:var(--navy);">see methodology</a>
+        {% elif card.exception_class == '852_discrepancy' %}<span title="Lifetime sell-through gap (shipped vs. reported sell-through): a timing signal, not included in the planted-error total.">{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}</span> <span class="no-dispute-tag" style="display:inline-block;font-size:10px;">Timing signal</span><br>
+        <span style="font-size:11px;color:var(--text-secondary);">dollars on errors planted at {{ planting_rate_pct }}, test corpus</span>{% if date_start or date_end %} <span class="no-dispute-tag" style="display:inline-block;font-size:10px;" title="852 rows are lifetime (partner, SKU) aggregates with no per-period dates. This card always shows the full corpus.">Full corpus, not date-filterable</span>{% endif %}<br>
         {% if split_852 %}<span class="split-852" style="font-size:11px;color:var(--text-secondary);">{{ split_852.flagged }} of {{ split_852.item_count }} items over 5% unexplained. Sell-through minus ASN-shipped: {{ "{:+,}".format(split_852.gap) }} eaches = {{ "{:+,}".format(split_852.explained) }} explained (orders already reported without an ASN) {{ "{:+,}".format(split_852.unexplained) }} unexplained.</span><br>{% endif %}
         <span class="limit-852" style="font-size:11px;color:var(--text-secondary);">Limit: a gap under 5% cannot be told apart from stock still in the pipeline.{% if recall_852 %} Planted cuts: {{ recall_852.above_line }} item{{ 's' if recall_852.above_line != 1 else '' }} above 5%, {{ recall_852.found }} found; {{ recall_852.below_line }} below 5%, not expected to show.{% endif %}</span><br>
         {% elif card.exposure %}{{ card.exception_count }} exception{{ 's' if card.exception_count != 1 else '' }}<br>
@@ -177,7 +177,7 @@
     <strong>Cascade semantics.</strong> The matching engine assigns exactly one status per PO line,
     evaluated in precedence order: missing ASN &rarr; missing invoice &rarr; UoM mismatch &rarr; quantity
     mismatch &rarr; shipped vs. invoiced gap &rarr; missing payment. A line failing an earlier
-    check is never evaluated against later checks — the first failure is the one that matters
+    check is never evaluated against later checks: the first failure is the one that matters
     for triage. Per-class counts therefore reflect the <em>primary</em> failure mode, not every
     possible divergence on that line. Short pay is outside this order: it is a second flag,
     tested on every line that has an invoice and a payment, whatever the line's main status.
@@ -192,7 +192,7 @@
   <h2 class="ops-section__title">Transmission Acknowledgment Status</h2>
   <p class="ops-section__sub">
     Outbound documents (856 ASNs, 810 invoices) with missing, late, or rejected 997 ACKs.
-    No dollar impact — operational exposure only.
+    No dollar impact: operational exposure only.
   </p>
 
   {% set acks = [] %}

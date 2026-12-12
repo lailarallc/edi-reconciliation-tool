@@ -367,7 +367,7 @@ def get_corpus_date_range() -> str | None:
             return None
         mn = rows[0]["min_date"]
         mx = rows[0]["max_date"]
-        return f"{mn.strftime('%b %Y')} – {mx.strftime('%b %Y')}"
+        return f"{mn.strftime('%b %Y')} - {mx.strftime('%b %Y')}"
     except Exception:
         logger.exception("get_corpus_date_range query failed")
         raise
