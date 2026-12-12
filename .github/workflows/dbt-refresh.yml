@@ -86,6 +86,13 @@ jobs:
           flyctl proxy 15432:5432 -a cinderhaven-db &
           PROXY_PID=$!
           for i in $(seq 1 30); do pg_isready -h 127.0.0.1 -p 15432 && break; sleep 2; done
+          # Staging guard: the compiled SQL reads edi_staging by name. Refuse to
+          # rebuild unless edi_staging reads the current edi_raw (multiflag plan P6/P7).
+          if ! PGPASSWORD="$DBPASS" psql -h 127.0.0.1 -p 15432 -U "$DBUSER" -d "$DBNAME" -v ON_ERROR_STOP=1 -f scripts/check_staging_current.sql; then
+            kill $PROXY_PID 2>/dev/null || true
+            echo "Refusing to rebuild edi_marts.fct_exceptions: edi_staging does not read current raw data. Nothing was written." >&2
+            exit 1
+          fi
           PGPASSWORD="$DBPASS" psql -h 127.0.0.1 -p 15432 -U "$DBUSER" -d "$DBNAME" -v ON_ERROR_STOP=1 -f /tmp/refresh.sql | tee /tmp/out.txt
           kill $PROXY_PID 2>/dev/null || true
 
