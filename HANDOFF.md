@@ -700,3 +700,18 @@ work.
 **Next:** Separate PR: the date range reads "Jan 2023 to Feb 2026" (fleet ruling). Do not dispatch dbt-refresh (plan P6). Ruling still open on the stale `edi_staging` (plan P7).
 
 ---
+
+## 2026-12-12 17:25 — wrap
+
+**Started from:** PR #3 (dashes) and PR #4 (multi-flag, HOLD) open; production 26,688 exceptions; swap plan written 2026-12-09, not run.
+
+**Did:** Merged PR #3 (deploy ok, live checked). Backed up production (4 schemas, read-back 16/16 tables and totals). Merged main into multiflag, rehearsed build, gates, swap and rollback on a scratch copy. On "swap": built edi_marts_multiflag on production (71/71), gates identical to the rehearsal, swapped in one transaction, merged PR #4 (8bc7460), deploy ok. Live 36,006, $4,877,038, 0 double counts.
+
+**State:** Live and consistent. `edi_marts_prev_20261212` kept; nothing dropped. Tunnel closed. Stale `edi_staging` still reads `edi_raw_prev_20261205` (plan P7); 4 integration tests fail on it on main and on PR #4 alike. The PR #3 dash check covered visitor-facing text only; the empty-cell "—" placeholders are still awaiting a ruling (PR #3 left them alone).
+
+**Next:**
+1. Separate PR: the date range reads "Jan 2023 to Feb 2026" (fleet ruling): app.py labels, routes/exceptions.py corpus range, catalog, date-picker separator.
+2. Ruling on plan P7 (stale edi_staging) and P6 (dbt-refresh must not be dispatched until fixed).
+3. Ruling on the em-dash empty-cell placeholders; the blog post's 26,688 figure is now stale (36,006).
+
+---

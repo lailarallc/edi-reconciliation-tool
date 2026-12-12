@@ -265,3 +265,9 @@ This preserves the history of why something is the way it is.
 - **Checked in the diff (origin/main...multiflag, 0518700):** each flag's test is the same comparison as its cascade branch: same tolerance vars (`qty_tol`), same UoM conversion (`shipped_qty_normalized`, `invoiced_qty_normalized`), same UoM test. `match_status` and its cascade are unchanged. corpus/validate.py changes only its note text; its matching rule (partner, batch, PO) is unchanged. What changed is that a check is no longer stopped by an earlier status on the line. That includes Shipped, Not Invoiced (`asnd_not_invoiced`), which is not an exception class: a quantity or ship-notice UoM gap on a line with no invoice, and an invoice UoM gap on a line with no ship notice, now show as flags.
 - **Scope:** recall notes, README, methodology on / and /catalog, the blog post's recall figures.
 - **Do not:** Describe the cleared misses as a detection fix or a rule change. Do not change any check's comparison, tolerance or conversion to clear the three remaining misses.
+
+### 2026-12-12 — A production backup includes every schema its views read, and is read back on a UTF8 copy named cinderhaven
+- **Why:** The 2026-12-12 dump of edi_marts/edi_raw/edi_staging could not restore: edi_staging's views read edi_raw_prev_20261205. A backup that cannot restore is not a backup. dbt sources hard-code the database `cinderhaven` and the SQL holds non-ASCII comments, so a rehearsal copy must be UTF8 and carry that name.
+- **Scope:** Every production backup and rehearsal in this repo (edi_marts swaps, raw rebuilds).
+- **Do not:** Dump a schema without first listing the schemas its views depend on (`pg_depend` join `pg_rewrite`). Do not rehearse on a scratch database created with the Windows default encoding.
+- Decided by Claude under the fork policy, 2026-12-12; for Shawn's after-the-fact review.
