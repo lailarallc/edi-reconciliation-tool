@@ -166,7 +166,7 @@ _PATTERNS = [
         "dispute_days":   None,
         "short":          (
             "Distributor sell-through (852) does not reconcile with what the brand "
-            "shipped to that distributor. Window: the whole corpus (Jan 2023 - Feb 2026), "
+            "shipped to that distributor. Window: the whole corpus (Jan 2023 to Feb 2026), "
             "far longer than the four-to-six-week ordering cycle, so a bulk order and the "
             "sell-through that follows it fall in the same window. Threshold: an item is "
             "flagged only when the gap exceeds 5% of its lifetime purchases; 5% or less "
@@ -192,7 +192,7 @@ _PATTERNS = [
             (_DIST_B_CAP,  "852 aggregates multi-DC inventory; per-DC ASNs can create apparent gaps"),
         ],
         "example": (
-            f"{display_label('UNFI')}, SKU-GRANOLA-6PK, Jan 2023 - Feb 2026\n"
+            f"{display_label('UNFI')}, SKU-GRANOLA-6PK, Jan 2023 to Feb 2026\n"
             "856 ASNs shipped: 2,400 eaches (in cases, converted); 852 sell-through: 2,250 eaches\n"
             "→ gap 150 eaches = 6.25% of purchases > 5% → 852_discrepancy\n"
             "   (at 2,330 sold the gap is 2.9% → not flagged)"
