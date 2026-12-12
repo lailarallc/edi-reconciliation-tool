@@ -715,3 +715,15 @@ work.
 3. Ruling on the em-dash empty-cell placeholders; the blog post's 26,688 figure is now stale (36,006).
 
 ---
+
+## 2026-12-12 18:40
+
+**What changed:** Date ranges read "to" (#8), empty cells read "n/a" (#9, plus #10 cache-bust), dbt-refresh staging guard (#11), edi_staging rebuilt on production (#12); blog post update opened in lailara-website#28.
+
+**Why:** Owner rulings 2026-12-12. The guard stopped two real dbt-refresh runs (branch push, main merge) before any write. Staging: backup `edi_prestaging_20261212.dump` read back 16/16; rehearsed incl. forced guard failure; production gate 0 differences on all 7 relations; one-transaction swap committed; old schema kept as `edi_staging_prev_20261212`.
+
+**State:** Live marts unchanged (36,006 / $4,877,038.19). Staging guard passes. Main's integration suite 46/46 on a restored copy of fixed production (`edi_poststaging_20261212.dump`). Live: ranges and "n/a" checked; `lifecycle.js?v=` was not bumped by #9, so Cloudflare served the old script (fixed in #10). At 375 px the date bar's preset and input rows run ~10 px past the bar's border on / and /catalog (pre-existing; no horizontal scroll).
+
+**Next:** 1. Shawn: "merge it" on lailara-website#28, then `python scripts/reconcile.py --apply` in lailara-blog-engine (PUBLISHING §7). 2. Ruling on the post's tolerance-table row (26,688 vs 20,313) and recall paragraph (861/612/7 are now 15/0/3). 3. Date bar overflow at 375 px. 4. dbt-refresh runs on a push to any branch that touches its file; consider limiting `push` to main.
+
+---
