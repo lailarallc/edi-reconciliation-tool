@@ -313,17 +313,17 @@
       html += '<tr role="row">';
       html += '<td role="cell"><span class="partner-badge">' + esc(r.partner_label) + "</span></td>";
       html += '<td role="cell" data-label="' + COLS[1] + '"><span class="chip chip--' + esc(r.exception_class) + '">' + esc(r.class_label) + "</span></td>";
-      html += '<td role="cell" data-label="' + COLS[2] + '">' + esc(r.po_display || "—") + "</td>";
-      html += '<td role="cell" data-label="' + COLS[3] + '">' + esc(r.sku || "—") + "</td>";
-      html += '<td role="cell" data-label="' + COLS[4] + '">' + esc(r.invoice_display || "—") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[2] + '">' + esc(r.po_display || "n/a") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[3] + '">' + esc(r.sku || "n/a") + "</td>";
+      html += '<td role="cell" data-label="' + COLS[4] + '">' + esc(r.invoice_display || "n/a") + "</td>";
       html += '<td role="cell" data-label="' + COLS[5] + '" class="td--dollar">' + esc(r.dollar_fmt) + "</td>";
       html += '<td role="cell" data-label="' + COLS[6] + '">';
       if (r.dispute_urgent) {
-        html += '<span class="urgent-badge">' + esc(r.dispute_window_expires_at || "—") + "</span>";
+        html += '<span class="urgent-badge">' + esc(r.dispute_window_expires_at || "n/a") + "</span>";
       } else if (r.dispute_window_expires_at) {
         html += '<span class="expired-badge">' + esc(r.dispute_window_expires_at) + '</span>';
       } else {
-        html += '<span style="color:#595959;">—</span>';
+        html += '<span style="color:#595959;">n/a</span>';
       }
       html += "</td></tr>";
     }
