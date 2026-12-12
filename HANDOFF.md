@@ -688,3 +688,30 @@ work.
 **Tests:** unit 280 passed / 49 skipped (DB env cleared); integration tests/test_matching.py 46/46 on the local copy (main: 41/41); dbt build 71/71 locally.
 
 **Next (Shawn):** rulings on the cleared drift misses vs the 2026-12-06 "Do not", the $0 shipped-vs-invoiced card, and the blog post's figures; then production: build int_four_way_match + fct_exceptions into a new schema, gate, swap, with merge. Merging alone deploys text that the live marts would not match.
+
+## 2026-12-12 17:15
+
+**What changed:** PR #3 (dashes) and PR #4 (more than one flag per line) are live; production edi_marts swapped to the multi-flag build: 26,688 → 36,006 exceptions, dollars unchanged at $4,877,038.
+
+**Why:** Shawn said "swap". Followed `C:/Users/mssha/backups/edi-reconciliation-tool/SWAP-RUNBOOK-20261212.md`. Backup `edi_marts_raw_20261212.dump` (edi_marts, edi_raw, edi_staging, edi_raw_prev_20261205; sha256 70868dbe…) restored to a scratch cluster: 16/16 tables and every class total matched. The swap was rehearsed on that copy (swap, rollback, swap) before production.
+
+**State:** Production gates G1–G5 identical to the rehearsal (G3 single-count 0, G4 status diff 0, G5 lost/changed 0|0). Swap committed in one transaction; PR #4 merged (8bc7460), Fly deploy success. Live: cards sum to 36,006 (997: 4,534 of 31,074), headline $4.4M, drill-downs 200. Live check: 0 lines counted twice, 0 later-flag rows with dollars. `multiflag` got a merge of main first (conflict in the cascade footnote, kept PR #4's dash-free text). Old marts kept as `edi_marts_prev_20261212`, nothing dropped. Tunnel closed. Integration on the copy: 42 pass, 4 fail; the same 4 fail on main (stale `edi_staging`, plan P7).
+
+**Next:** Separate PR: the date range reads "Jan 2023 to Feb 2026" (fleet ruling). Do not dispatch dbt-refresh (plan P6). Ruling still open on the stale `edi_staging` (plan P7).
+
+---
+
+## 2026-12-12 17:25 — wrap
+
+**Started from:** PR #3 (dashes) and PR #4 (multi-flag, HOLD) open; production 26,688 exceptions; swap plan written 2026-12-09, not run.
+
+**Did:** Merged PR #3 (deploy ok, live checked). Backed up production (4 schemas, read-back 16/16 tables and totals). Merged main into multiflag, rehearsed build, gates, swap and rollback on a scratch copy. On "swap": built edi_marts_multiflag on production (71/71), gates identical to the rehearsal, swapped in one transaction, merged PR #4 (8bc7460), deploy ok. Live 36,006, $4,877,038, 0 double counts.
+
+**State:** Live and consistent. `edi_marts_prev_20261212` kept; nothing dropped. Tunnel closed. Stale `edi_staging` still reads `edi_raw_prev_20261205` (plan P7); 4 integration tests fail on it on main and on PR #4 alike. The PR #3 dash check covered visitor-facing text only; the empty-cell "—" placeholders are still awaiting a ruling (PR #3 left them alone).
+
+**Next:**
+1. Separate PR: the date range reads "Jan 2023 to Feb 2026" (fleet ruling): app.py labels, routes/exceptions.py corpus range, catalog, date-picker separator.
+2. Ruling on plan P7 (stale edi_staging) and P6 (dbt-refresh must not be dispatched until fixed).
+3. Ruling on the em-dash empty-cell placeholders; the blog post's 26,688 figure is now stale (36,006).
+
+---

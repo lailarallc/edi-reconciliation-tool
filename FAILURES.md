@@ -182,3 +182,45 @@ quarto" or "scope, scrollytelling, decoration"]
 **Status:** Resolved
 
 **Tags:** hash, timezone, collation, rehearsal, production, gate, postgres
+
+---
+
+### 2026-12-12 — Backup of edi_marts/edi_raw/edi_staging would not restore
+
+**Attempted:** P1 of the multi-flag plan: `pg_dump -Fc -n edi_marts -n edi_raw -n edi_staging`, then `pg_restore --exit-on-error` into a scratch cluster.
+
+**Why it didn't work:** The `edi_staging` views read `edi_raw_prev_20261205` (views bind by object, and that schema was renamed on 2026-12-05). The schema was not in the dump, so creating `stg_852_activity` failed and the restore stopped.
+
+**What we tried instead:** Listed cross-schema view dependencies from `pg_depend`/`pg_rewrite`. Re-dumped with `-n edi_raw_prev_20261205` added; 16/16 tables and every total read back.
+
+**Status:** Resolved
+
+**Tags:** backup, pg_dump, pg_restore, views, edi_staging, stale schema, read-back
+
+---
+
+### 2026-12-12 — dbt build failed on the scratch copy (database name and encoding)
+
+**Attempted:** Rehearse the multi-flag build on a restored copy named `prodcheck_20261212` in a fresh local PG17 cluster.
+
+**Why it didn't work:** (1) dbt sources name the database `cinderhaven`, so the database name must match: "cross-database references are not implemented". (2) `initdb` on Windows defaults to WIN1252, so psycopg2 could not send the `→` in SQL comments ("'charmap' codec can't encode"). `PYTHONUTF8=1` did not help; the server encoding is what matters.
+
+**What we tried instead:** `createdb -E UTF8 -T template0 --locale=C cinderhaven` on the scratch cluster, then re-restored. Build 71/71.
+
+**Status:** Resolved
+
+**Tags:** dbt, rehearsal, scratch cluster, encoding, utf8, windows, database name
+
+---
+
+### 2026-12-12 — `git checkout --ours` on a merge conflict dropped the other side's edits
+
+**Attempted:** Resolve the cascade-footnote conflict (merging main/PR #3 into multiflag) by `git checkout --ours` on catalog.html and dashboard.html.
+
+**Why it didn't work:** `--ours` takes the whole file, not just the conflicted hunk, so PR #3's other dash fixes in those two files were lost (12 added lines with dashes vs main).
+
+**What we tried instead:** `git checkout -m` to recreate the conflicts, then kept our side only inside the conflict markers. A check showed 0 added lines with dashes.
+
+**Status:** Resolved
+
+**Tags:** git, merge conflict, checkout --ours, dashes
