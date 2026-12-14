@@ -5,6 +5,7 @@ name: Refresh fct_exceptions (dbt)
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['.github/workflows/dbt-refresh.yml']
 
 jobs:
