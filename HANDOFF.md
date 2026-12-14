@@ -727,3 +727,15 @@ work.
 **Next:** 1. Shawn: "merge it" on lailara-website#28, then `python scripts/reconcile.py --apply` in lailara-blog-engine (PUBLISHING §7). 2. Ruling on the post's tolerance-table row (26,688 vs 20,313) and recall paragraph (861/612/7 are now 15/0/3). 3. Date bar overflow at 375 px. 4. dbt-refresh runs on a push to any branch that touches its file; consider limiting `push` to main.
 
 ---
+
+## 2026-12-14
+
+**What changed:** Blog post edi-reconciliation-cpg now carries the multi-flag figures (lailara-website#28, #31; engine synced in lailara-blog-engine#4, #6).
+
+**Why:** Owner text. Tolerance table: no allowance from the live tool (6,285 / 3,033 / 36,006); one-case from a scratch rebuild of the post-fix production dump at `tolerance_qty_cases: 1` (1,400 / 0 / 21,713); a control rebuild at 0 matched live in every class. Recall from `corpus/validate.py` on the same copy: 3 missed, 15 with no flag, 0. Of the 15, 13 cancel a real one-case shortage; 2 (PO-ART-021296, PO-ART-007491) cancel a planted wrong item code on the same line, two of the 3 misses.
+
+**State:** Live post checked; no old figure remains. Production untouched this round. Owner LATER items: the post's "every count below is given at both settings" sentence; 7 engine posts out of sync with production.
+
+**Next:** 1. Date bar overflow at 375 px on / and /catalog. 2. Limit dbt-refresh's `push` trigger to main.
+
+---
