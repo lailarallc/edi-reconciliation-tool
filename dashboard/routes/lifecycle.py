@@ -6,6 +6,7 @@ from typing import Any
 
 import dashboard.db as db
 from dashboard.labels import display_id, display_label
+from dashboard.routes.exceptions import DISPUTE_URGENT_SQL
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +191,7 @@ def get_lifecycle_drilldown(
                 dollar_impact,
                 dispute_window_days,
                 dispute_window_expires_at,
-                dispute_urgent,
+                {DISPUTE_URGENT_SQL} as dispute_urgent,
                 count(*) over () as total_count
             from {_SCHEMA}.fct_exceptions
             where {where}

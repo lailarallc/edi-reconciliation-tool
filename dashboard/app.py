@@ -34,6 +34,7 @@ from dashboard.routes.exceptions import (
     PLANTING_RATE,
     _CLASS_LABELS,
     _fmt_dollar,
+    DISPUTE_URGENT_SQL,
 )
 from dashboard.routes.lifecycle import (
     get_lifecycle_stats,
@@ -291,7 +292,9 @@ async def api_catalog_drilldown(
             select
                 partner_id, exception_class, po_number, sku,
                 invoice_number, dollar_impact,
-                dispute_window_days, dispute_window_expires_at, dispute_urgent
+                dispute_window_days, dispute_window_expires_at,
+                {DISPUTE_URGENT_SQL} as dispute_urgent,
+                dispute_window_expires_at >= current_date as dispute_open
             from {db.MARTS_SCHEMA}.fct_exceptions
             where {where}
             order by dollar_impact desc nulls last
@@ -311,9 +314,12 @@ async def api_catalog_drilldown(
             row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
             if row["dispute_window_expires_at"]:
                 row["dispute_window_expires_at"] = str(row["dispute_window_expires_at"])
-            if row["dispute_urgent"]:
+            # Still disputable: the window closes today or later. Expired:
+            # it closed before today. No window (852, 997): neither.
+            dispute_open = row.pop("dispute_open", None)
+            if dispute_open:
                 still_open += 1
-            elif row["dispute_window_days"] is not None:
+            elif dispute_open is not None:
                 expired += 1
             # Page data sits beside dollar figures: drop the raw partner code
             # and the IDs that embed it; the *_label/*_display fields stay.
