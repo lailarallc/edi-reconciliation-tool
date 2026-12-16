@@ -739,3 +739,19 @@ work.
 **Next:** 1. Date bar overflow at 375 px on / and /catalog. 2. Limit dbt-refresh's `push` trigger to main.
 
 ---
+
+## 2026-12-16 — /improve pass on branch claude/improve-2026-12-16 (local commits, not pushed)
+
+**Did:** Worktree `C:/Users/mssha/projects/published/edi-reconciliation-tool-improve-2026-12-16`, branch `claude/improve-2026-12-16` from origin/main 8ba9a54. 38f3b3d urgency judged on the day the page is read; 9e2c52a signed dollars never net, catalog summary covers every row; 09f01fc stale comments; d2204f5 tests pinned after code review. Unit suite 301 passed / 49 skipped before, 311 / 49 after (DB env cleared; no Postgres port listening). Nothing touched production; no DB connection.
+
+**Visible on merge (deploys on push to main):** red urgent badges and "Dispute expiring" tags go away (every corpus window has closed); the catalog drill-down summary reads the full count and dollars for the class, e.g. "9,173 orders", with "top 100 shown by dollar impact", and "N expired" instead of "N still disputable".
+
+**Needs you:**
+1. "merge it" for claude/improve-2026-12-16 (deploy-on-push repo).
+2. fct_exceptions.dispute_urgent: add the lower bound or drop the column at the next planned rebuild; tests/test_matching.py::test_dispute_urgent_matches_computed_expiry asserts the old meaning. Recommend drop both (the dashboard no longer reads it).
+3. CI test gate: declare httpx in requirements-dev.txt, install it in CI, then gate fly-deploy on pytest. Recommend yes.
+4. CLAUDE.md: "work on main by default" conflicts with the global worktree rule; voice line is a template placeholder. Recommend replace both with the global rules.
+5. The shared checkout's local main is ~80 commits behind origin/main and has an uncommitted DECISIONS.md edit (another session's, left alone).
+
+**Next:** 375 px date bar overflow on / and /catalog (needs live data); deterministic paging tiebreaker in /api/lifecycle/drilldown.
+

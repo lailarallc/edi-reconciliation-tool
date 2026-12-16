@@ -271,3 +271,22 @@ This preserves the history of why something is the way it is.
 - **Scope:** Every production backup and rehearsal in this repo (edi_marts swaps, raw rebuilds).
 - **Do not:** Dump a schema without first listing the schemas its views depend on (`pg_depend` join `pg_rewrite`). Do not rehearse on a scratch database created with the Windows default encoding.
 - Decided by Claude under the fork policy, 2026-12-12; for Shawn's after-the-fact review.
+
+### 2026-12-16 — Dispute urgency and still-disputable are judged on the day the page is read (/improve)
+- **Why:** fct_exceptions.dispute_urgent is fixed at mart build time and has no lower bound, so every expired window read as urgent. The corpus ends in 2026, so every row showed the red urgent badge, every card "Dispute expiring", and the catalog drill-down called expired rows "still disputable". The 2026-06-10 plan (U6) defines urgent as closing within 7 days. A false "still disputable" is copy that the data does not support.
+- **Rule:** urgent = dispute_window_expires_at between today and today + 7 (DISPUTE_URGENT_SQL in dashboard/routes/exceptions.py). Still disputable = expires today or later; expired = before today; no window (852, 997) = neither.
+- **Scope (every reader of urgency in the dashboard):** the hero cards' any_urgent (get_exception_summary), the exception rows (get_exceptions), /api/catalog/drilldown rows and summary, /api/lifecycle/drilldown rows. Not changed: the mart column (needs a production rebuild; Needs you) and the integration test tests/test_matching.py::test_dispute_urgent_matches_computed_expiry, which still asserts the old meaning against the mart.
+- **Do not:** Read fct_exceptions.dispute_urgent in any dashboard query, or count a row as still disputable from the urgent flag.
+- Decided by Claude under the fork policy (recorded principle: artifact-fed copy), 2026-12-16; for Shawn's after-the-fact review.
+
+### 2026-12-16 — Every dashboard sum and ranking of dollar_impact uses its magnitude (/improve)
+- **Why:** shipped_not_invoiced is signed (2026-07 design). The hero cards already sum abs(dollar_impact); four other readers used the signed value, so over- and under-billed amounts could net, and over-invoiced rows sorted last and fell past the row limit.
+- **Scope (enumerated):** get_callout_stats (lifecycle callouts) sums abs; get_exceptions, /api/catalog/drilldown and /api/lifecycle/drilldown order by abs(dollar_impact) desc; the catalog drill-down summary (count, dollars, still disputable, expired) is computed with window aggregates over every matching row, not the returned page, and the page says "top N shown by dollar impact" when shorter. Per-row dollar_fmt keeps its sign.
+- **Do not:** Add a sum(dollar_impact) or order by dollar_impact without abs() in dashboard/. Do not compute a drill-down summary from the returned page.
+- Decided by Claude under the fork policy, 2026-12-16; for Shawn's after-the-fact review. On the live marts the shipped-vs-invoiced counted dollars are $0 (multi-flag, 2026-12-12), so no live card figure is expected to move; not verified against the database.
+
+### 2026-12-16 — Safe defaults taken for the owner during /improve
+- No CI test gate added to fly-deploy: the unit suite imports fastapi.testclient, which needs httpx, and httpx is not in requirements.txt or requirements-dev.txt. Adding a dependency is the owner's call (Needs you).
+- CLAUDE.md left as is: its "work on main by default" section conflicts with the global worktree rule (2026-11-11), and its voice line is still the template placeholder. Doctrine conflict; owner's call.
+- The mart's dispute_urgent column and its integration test are left unchanged until a planned production rebuild.
+

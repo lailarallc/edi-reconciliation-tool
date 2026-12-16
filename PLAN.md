@@ -95,6 +95,33 @@ Full plan: `docs/plans/2026-06-10-001-feat-edi-reconciliation-pipeline-plan.md`
 
 ---
 
+## Improvement pass — 2026-12-16 (/improve batch, branch claude/improve-2026-12-16, not merged)
+
+**Goal:** Improvement pass: dashboard urgency and signed-dollar fixes left open by the 2026-09-23 audit.
+
+**Why this arc, why now:** Scheduled /improve batch (due list 2026-12-16; last audit 2026-09-23, next due 2026-12-22). No owner interview (batch rule); open items from HANDOFF 2026-12-14 and the 09-23 audit count as owner concerns. Audit found: of the 09-23 findings, the drill-down limit is bounded (le=500) and the suite is green (301 passed, 49 skipped), but dispute urgency still marks every expired window urgent, and four dashboard readers still sum or sort signed dollars.
+
+**Tasks:**
+- [x] Urgency judged on the day the page is read; catalog "still disputable" counts open windows, not urgent flags (38f3b3d)
+- [x] Callouts sum magnitudes; row lists rank by magnitude; catalog summary covers every matching row (9e2c52a)
+- [x] Remove the signed-dollar comment from three queries that read no dollars (09f01fc)
+- [x] Code review findings: pin the urgency fragment and the catalog abs() window sum in tests (d2204f5)
+
+**Out of scope (with reason):**
+- CI test gate before fly deploy: needs httpx declared (new dependency; owner).
+- fct_exceptions.dispute_urgent lower bound or drop, plus its integration test: needs a production rebuild (owner).
+- Date bar overflow at 375 px on / and /catalog: needs live data to render the bar; not checkable without the database.
+- Deterministic paging tiebreaker for abs(dollar_impact) ties in /api/lifecycle/drilldown (code review residual risk; pre-existing).
+- Catalog and lifecycle JS show an open window more than 7 days out with the expired badge (pre-existing; unreachable while every corpus window has closed).
+- Deferred #14 and #18 below (unchanged); CLAUDE.md template voice line and main-vs-worktree conflict (owner).
+
+**Definition of done:**
+- No dashboard query reads fct_exceptions.dispute_urgent (tests/test_dispute_urgency.py).
+- No dashboard sum or ranking of dollar_impact without abs(); catalog summary from window aggregates before LIMIT (tests/test_signed_totals.py).
+- Unit suite green with DB env cleared: 311 passed, 49 skipped.
+
+---
+
 ## Arc history
 
 When an arc completes, archive its goal, completion date, and outcome
@@ -119,7 +146,7 @@ Fixed items (#4, #5, #23, #22, #11, #15) are committed; #12, #16, #17, #24 clear
 | #16 | ~~P1~~ | ~~Double-injection divergence~~ | — | **FULLY RESOLVED AND VERIFIED 2026-06-14.** Option A implemented (f80c65b/bff1122/11f0cf8); `make validate` PASSES end-to-end (1166040 — 3 validator bugs fixed during live run). 100% recall on all 6 visible ledger classes. Dollar figures publishable. See `docs/finding-16-ledger-mart-divergence.md`. |
 | #17 | ~~P2~~ | ~~$0 dollar impact on price-less PO1 lines~~ | — | **Cleared 2026-06-16.** Synthetic corpus does not generate price-less PO1 lines; issue is theoretical for real-data engagements only. |
 | #18 | P3 | Duplicate `_read_*_orders` helpers across partner generator modules | `corpus/generator/walmart.py`, `corpus/generator/unfi.py`, `corpus/generator/kehe.py` | Pure maintainability; no correctness issue |
-| #19 | P3 | Duplicate `_connect()` helper in `tests/test_matching.py` — identical to the module-level helper | `tests/test_matching.py` | Remove the duplicate before the test file grows further |
+| #19 | ~~P3~~ | ~~Duplicate `_connect()` helper~~ **Cleared 2026-12-16: tests/test_matching.py has one `_connect()`.** in `tests/test_matching.py` — identical to the module-level helper | `tests/test_matching.py` | Remove the duplicate before the test file grows further |
 | L1 | Done | More than one flag per line. The cascade shows one status per line, so a planted overshipment behind a UoM flag, or a UoM error behind Ordered, Not ASN'd, shows only the earlier flag (counted invisible, named in the recall notes). Same weakness the short-pay fix worked around with a second flag. | `transforms/models/marts/int_four_way_match.sql`, `fct_exceptions.sql`, `corpus/validate.py` | Logged 2026-12-06 on owner ruling. **Done 2026-12-12: PR #4 merged (8bc7460) and production edi_marts swapped to the multi-flag build (36,006 exceptions, $4,877,038 unchanged); old marts kept as edi_marts_prev_20261212.** Rule in DECISIONS 2026-12-09. |
 | #24 | ~~P2~~ | ~~Agent-native parity gaps~~ | — | **Cleared 2026-06-16.** Out of scope for v1 portfolio piece. Agent tool layer belongs in a paid engagement, not the demo. |
 
@@ -138,3 +165,11 @@ check again.
 - **Top concerns:** (1) `dispute_urgent` in fct_exceptions.sql is `expiry <= current_date + 7` with no lower bound, so already-expired windows get the red urgent badge and the catalog drill-down counts them as "still disputable". (2) The signed-impact fix was applied only to the hero cards: `get_callout_stats` (lifecycle.py) and the `/api/catalog/drilldown` total still `sum(dollar_impact)` raw, so over- and under-billed Shipped-Not-Invoiced amounts net against each other. The exception queue also orders by signed value, which pushes over-invoiced rows past the 200-row limit. (3) `/api/catalog/drilldown` has no upper bound on `limit`, so anyone can pull the whole 680K-row mart into the 256MB VM. Also: the test suite is red (3 test_validate unit failures since June, test_loader imports a missing `corpus.generator.generate`, test_dollar_impact_is_non_negative contradicts the signed design), fly-deploy ships every push with no test gate, and HANDOFF has no entry since 07-20 despite ~18 commits since then.
 - **Action taken:** Audit only — no fixes this session (manual security/code/data pass replaced /security-review, /ce:review, data-science-reviewer)
 - **Next review:** 2026-12-22
+
+### 2026-12-16 — Improvement pass
+- **Trigger:** scheduled review (/improve due batch 2026-12-16)
+- **What was reviewed:** workflow files, dashboard code, dbt mart urgency column, tests, CI workflows, git history secrets (gitleaks), code review (ce-code-review report-only: 4 reviewer runs covering correctness, testing, maintainability + Python, standards + API + performance)
+- **What was fixed:** dispute urgency judged at read time (no more urgent badges on expired windows, no false "still disputable"); callouts sum magnitudes; row lists rank by magnitude; catalog drill-down summary covers every matching row; stale comments removed; tests pinned per code review. 10 new tests.
+- **Deferred:** CI test gate (httpx undeclared), mart dispute_urgent column (production rebuild), 375 px date bar (needs data), paging tiebreaker, expired badge on far-future windows, #14, #18.
+- **Next review:** 2027-01-13
+

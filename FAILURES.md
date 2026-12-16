@@ -224,3 +224,18 @@ quarto" or "scope, scrollytelling, decoration"]
 **Status:** Resolved
 
 **Tags:** git, merge conflict, checkout --ours, dashes
+
+---
+
+### 2026-12-16 — CI test gate for fly-deploy dropped: the unit suite needs an undeclared package
+
+**Attempted:** A tests.yml workflow (pip install -r requirements.txt, then pytest) called from fly-deploy.yml with `needs: test`, so a red suite blocks the deploy.
+
+**Why it didn't work:** fastapi.testclient needs httpx. It is installed on this machine (pulled in by other tools) but is not in requirements.txt or requirements-dev.txt, so a clean CI install would fail at collection. The /improve batch rules forbid adding dependencies.
+
+**What we tried instead:** Nothing committed; logged under Needs you (declare httpx in requirements-dev.txt, install that in CI, then add the gate).
+
+**Status:** Open
+
+**Tags:** ci, fly-deploy, pytest, httpx, requirements
+
