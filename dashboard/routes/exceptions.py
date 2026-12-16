@@ -99,9 +99,6 @@ def get_date_range_bounds() -> dict[str, Any] | None:
     if not db.is_configured():
         return None
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select min(dispute_date_anchor) as min_date,
                    max(dispute_date_anchor) as max_date
@@ -364,9 +361,6 @@ def get_corpus_date_range() -> str | None:
     if not db.is_configured():
         return None
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select min(dispute_date_anchor) as min_date,
                    max(dispute_date_anchor) as max_date
@@ -401,9 +395,6 @@ def get_997_status() -> list[dict[str, Any]]:
     if not db.is_configured():
         return []
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select
                 partner_id,
