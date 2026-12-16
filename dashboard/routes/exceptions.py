@@ -347,7 +347,7 @@ def get_exceptions(
                 match_status
             from {_SCHEMA}.fct_exceptions
             where {where}
-            order by dollar_impact desc nulls last
+            order by abs(dollar_impact) desc nulls last
             limit %s
         """, tuple(params))
         for row in rows:

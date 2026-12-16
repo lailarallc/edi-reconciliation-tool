@@ -23,17 +23,6 @@ def client():
         yield c
 
 
-def _row(expires, dispute_open):
-    return {
-        "partner_id": "KEHE", "exception_class": "short_pay",
-        "po_number": "DPO-KEHE-000001", "sku": "CHP-PS-009",
-        "invoice_number": "KEHE-INV-000001", "dollar_impact": 10.0,
-        "dispute_window_days": 30 if expires else None,
-        "dispute_window_expires_at": expires, "dispute_urgent": False,
-        "dispute_open": dispute_open, "match_status": "short_pay",
-        "total_count": 3,
-    }
-
 
 def test_urgent_needs_a_window_that_has_not_closed_yet():
     sql = " ".join(DISPUTE_URGENT_SQL.split())
@@ -61,13 +50,14 @@ def test_no_query_reads_the_build_time_urgent_column(client, monkeypatch):
 
 
 def test_catalog_counts_expired_windows_as_expired_not_disputable(client, monkeypatch):
+    seen: list[str] = []
+
     def q(sql, params=()):
-        if "fct_exceptions" in sql and "dollar_impact," in sql:
-            return [_row("2026-03-01", False), _row("2027-01-10", True), _row(None, None)]
+        seen.append(" ".join(sql.split()))
         return []
     monkeypatch.setattr(db, "is_configured", lambda: True)
     monkeypatch.setattr(db, "query", q)
-    body = client.get("/api/catalog/drilldown", params={"class": "short_pay"}).json()
-    assert body["summary"]["still_open"] == 1
-    assert body["summary"]["expired"] == 1
-    assert all("dispute_open" not in r for r in body["rows"])
+    client.get("/api/catalog/drilldown", params={"class": "short_pay"})
+    sql = seen[-1]
+    assert "filter (where dispute_window_expires_at >= current_date) over () as open_count" in sql
+    assert "filter (where dispute_window_expires_at < current_date) over () as expired_count" in sql

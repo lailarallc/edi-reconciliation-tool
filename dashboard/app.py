@@ -294,19 +294,29 @@ async def api_catalog_drilldown(
                 invoice_number, dollar_impact,
                 dispute_window_days, dispute_window_expires_at,
                 {DISPUTE_URGENT_SQL} as dispute_urgent,
-                dispute_window_expires_at >= current_date as dispute_open
+                -- Summary over every matching row, not only this page;
+                -- magnitudes so signed rows cannot net.
+                count(*) over () as total_count,
+                coalesce(sum(abs(dollar_impact)) over (), 0) as total_abs_dollars,
+                count(*) filter (where dispute_window_expires_at >= current_date)
+                    over () as open_count,
+                count(*) filter (where dispute_window_expires_at < current_date)
+                    over () as expired_count
             from {db.MARTS_SCHEMA}.fct_exceptions
             where {where}
-            order by dollar_impact desc nulls last
+            order by abs(dollar_impact) desc nulls last
             limit %s
         """, tuple(params))
-        total_dollars = 0.0
-        still_open = 0
-        expired = 0
+        first = rows[0] if rows else {}
+        total = int(first.get("total_count", 0))
+        total_dollars = float(first.get("total_abs_dollars", 0))
+        still_open = int(first.get("open_count", 0))
+        expired = int(first.get("expired_count", 0))
         for row in rows:
+            for key in ("total_count", "total_abs_dollars", "open_count", "expired_count"):
+                row.pop(key, None)
             amt = float(row["dollar_impact"] or 0)
             row["dollar_impact"] = amt   # numeric arrives as Decimal; JSON needs a float
-            total_dollars += amt
             row["partner_label"] = display_label(row["partner_id"])
             row["po_display"] = display_id(row["po_number"], row["partner_id"])
             row["invoice_display"] = display_id(row["invoice_number"], row["partner_id"])
@@ -314,13 +324,6 @@ async def api_catalog_drilldown(
             row["class_label"] = row_class_label(row["exception_class"], row["dollar_impact"])
             if row["dispute_window_expires_at"]:
                 row["dispute_window_expires_at"] = str(row["dispute_window_expires_at"])
-            # Still disputable: the window closes today or later. Expired:
-            # it closed before today. No window (852, 997): neither.
-            dispute_open = row.pop("dispute_open", None)
-            if dispute_open:
-                still_open += 1
-            elif dispute_open is not None:
-                expired += 1
             # Page data sits beside dollar figures: drop the raw partner code
             # and the IDs that embed it; the *_label/*_display fields stay.
             for raw in ("partner_id", "po_number", "invoice_number"):
@@ -328,7 +331,8 @@ async def api_catalog_drilldown(
         return JSONResponse({
             "rows": rows,
             "summary": {
-                "total": len(rows),
+                "total": total,
+                "shown": len(rows),
                 "total_dollars_fmt": _fmt_dollar(total_dollars),
                 "still_open": still_open,
                 "expired": expired,

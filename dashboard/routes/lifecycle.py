@@ -137,7 +137,9 @@ def get_callout_stats(partner: str = "") -> list[dict[str, Any]]:
             select
                 exception_class,
                 count(*) as cnt,
-                coalesce(sum(dollar_impact), 0) as dollars
+                -- Magnitudes, as on the hero cards: signed shipped-vs-invoiced
+                -- rows must not net against each other.
+                coalesce(sum(abs(dollar_impact)), 0) as dollars
             from {_SCHEMA}.fct_exceptions
             where {where}
             group by exception_class
@@ -195,7 +197,7 @@ def get_lifecycle_drilldown(
                 count(*) over () as total_count
             from {_SCHEMA}.fct_exceptions
             where {where}
-            order by dollar_impact desc nulls last
+            order by abs(dollar_impact) desc nulls last
             limit %s offset %s
         """, tuple(params))
         total = int(rows[0]["total_count"]) if rows else 0
