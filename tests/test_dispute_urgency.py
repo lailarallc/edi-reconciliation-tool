@@ -25,9 +25,11 @@ def client():
 
 
 def test_urgent_needs_a_window_that_has_not_closed_yet():
+    # The whole fragment, so a changed bound (+ 6, < instead of between,
+    # a dropped lower bound) fails here. No Postgres in unit tests.
     sql = " ".join(DISPUTE_URGENT_SQL.split())
-    assert "between current_date and current_date + 7" in sql
-    assert "coalesce(" in sql, "a row with no window must read as not urgent, not null"
+    assert sql == ("coalesce(dispute_window_expires_at between current_date"
+                   " and current_date + 7, false)")
 
 
 def test_no_query_reads_the_build_time_urgent_column(client, monkeypatch):

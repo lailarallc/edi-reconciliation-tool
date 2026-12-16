@@ -7,6 +7,8 @@ signed value, and the catalog summary counted only the rows on the page.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -72,5 +74,15 @@ def test_catalog_summary_counts_every_matching_row_not_the_page(client, monkeypa
 
 
 def test_catalog_summary_bar_says_when_only_the_top_rows_are_shown():
-    src = open("dashboard/templates/catalog.html", encoding="utf-8").read()
+    src = (Path(__file__).resolve().parents[1] / "dashboard" / "templates"
+           / "catalog.html").read_text(encoding="utf-8")
     assert "summary.shown < summary.total" in src
+
+
+def test_catalog_summary_sums_magnitudes_over_every_row_before_the_limit(client, seen):
+    client.get("/api/catalog/drilldown", params={"class": "shipped_not_invoiced"})
+    sql = seen[-1]
+    assert "coalesce(sum(abs(dollar_impact)) over (), 0) as total_abs_dollars" in sql
+    assert "count(*) over () as total_count" in sql
+    # Window aggregates run before LIMIT, so they cover every matching row.
+    assert sql.index("over ()") < sql.index("limit %s")
