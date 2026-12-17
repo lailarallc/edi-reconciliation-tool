@@ -68,6 +68,8 @@ def _connect():
             "psycopg2 is required. Install it with: pip install psycopg2-binary"
         ) from exc
 
+    from corpus import load_dotenv
+    load_dotenv()
     db_url = os.environ.get("DATABASE_URL", "")
     if not db_url:
         raise CorpusError(

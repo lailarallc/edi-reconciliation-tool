@@ -785,6 +785,8 @@ def main() -> int:
                         help="Schema holding the raw EDI tables (default: edi_raw)")
     args = parser.parse_args()
 
+    from corpus import load_dotenv
+    load_dotenv()
     db_url = os.environ.get("DATABASE_URL", "")
     if not db_url:
         print("ERROR: DATABASE_URL environment variable is not set.", file=sys.stderr)
