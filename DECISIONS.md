@@ -290,3 +290,10 @@ This preserves the history of why something is the way it is.
 - CLAUDE.md left as is: its "work on main by default" section conflicts with the global worktree rule (2026-11-11), and its voice line is still the template placeholder. Doctrine conflict; owner's call.
 - The mart's dispute_urgent column and its integration test are left unchanged until a planned production rebuild.
 
+---
+
+### 2026-12-18: The refresh job has its own login source; the dashboard's login is read-only
+- **Decision:** `dbt-refresh.yml` takes its login from cinderhaven-db itself (`OPERATOR_PASSWORD`, the secret the fleet rotation sets), masked, and no longer from the dashboard's `DATABASE_URL`. The dashboard uses `edi_reconciliation_reader`: select on `edi_marts` only, default read-only, no superuser. Default privileges let it read tables that `postgres` creates in `edi_marts`, and the job rolls back if the login cannot read the rebuilt table.
+- **Why:** The dashboard held the database's superuser login and only ever reads. The job borrowed that login, and failed whenever the app's machine was asleep. Owner approved 2026-12-18 (OWNER-DECISIONS-2026-12-18 item 8).
+- **Do not:** Point the job back at the dashboard's `DATABASE_URL`. Grants follow a schema when it is renamed, so a swap that renames another schema to `edi_marts` must first grant `edi_reconciliation_reader` usage, select on all tables and the default privileges on the new schema, or the dashboard goes dark.
+- **By hand:** `workflow_dispatch` rehearses by default: it rebuilds, reports, and rolls back. Untick `dry_run` for a real run.

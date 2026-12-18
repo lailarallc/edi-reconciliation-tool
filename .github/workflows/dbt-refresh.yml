@@ -2,8 +2,14 @@ name: Refresh fct_exceptions (dbt)
 
 # Rebuilds the edi_marts.fct_exceptions table on the live Fly Postgres.
 # Runs automatically when this workflow file changes, or by hand.
+# By hand with dry_run on, it does the whole rebuild and then rolls it back.
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Rebuild, report, then roll back (the live table is not changed)
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: ['.github/workflows/dbt-refresh.yml']
@@ -45,44 +51,44 @@ jobs:
       - name: Rebuild mart on live db and verify
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
           COMPILED=transforms/target/compiled/edi_reconciliation/models/marts/fct_exceptions.sql
           test -s "$COMPILED"
           {
             echo 'begin;'
+            echo "select 'before' as state, count(*), sum(dollar_impact) from edi_marts.fct_exceptions;"
             echo 'create table edi_marts.fct_exceptions__fresh as ('
             cat "$COMPILED"
             echo ');'
             echo 'drop table edi_marts.fct_exceptions;'
             echo 'alter table edi_marts.fct_exceptions__fresh rename to fct_exceptions;'
-            echo 'commit;'
+            echo "select 'after' as state, count(*), sum(dollar_impact) from edi_marts.fct_exceptions;"
+            # The dashboard reads with its own read-only login. A rebuilt table is a new
+            # table, so stop here if that login cannot read it.
+            echo "do \$\$ begin if not has_table_privilege('edi_reconciliation_reader', 'edi_marts.fct_exceptions', 'select') then raise exception 'edi_reconciliation_reader cannot read the rebuilt table'; end if; end \$\$;"
             echo "select exception_class, count(*) filter (where dispute_date_anchor is not null) as anchored, count(*) as total from edi_marts.fct_exceptions group by exception_class order by exception_class;"
+            if [ "$DRY_RUN" = "true" ]; then echo 'rollback;'; else echo 'commit;'; fi
           } > /tmp/refresh.sql
 
-          # Creds that provably work: the dashboard app's own DATABASE_URL.
-          # Retry the fetch — the app machine can auto-stop, so the first ssh
-          # attempt may return empty. That is transient infra, NOT a data verdict.
-          # stderr is left visible (no 2>/dev/null) so real ssh errors surface.
-          DBURL=""
+          # This job's own login source: the password cinderhaven-db itself runs with
+          # (DECISIONS 2026-12-18). Never the dashboard's DATABASE_URL, which is read-only.
+          # The value is masked before anything else can print it.
+          DBUSER=postgres
+          DBNAME=cinderhaven
+          DBPASS=""
           for attempt in 1 2 3; do
-            DBURL=$(flyctl ssh console -a edi-reconciliation-tool -C "printenv DATABASE_URL" | tr -d '\r' | grep -E '^postgres(ql)?://' | tail -1)
-            [ -n "$DBURL" ] && break
-            echo "attempt $attempt/3: DATABASE_URL not fetched (app may be waking); retry in 10s" >&2
+            DBPASS=$(flyctl ssh console -a cinderhaven-db -C "printenv OPERATOR_PASSWORD" | tr -d '\r' | grep -E '^[^[:space:]]{16,}$' | tail -1) || true
+            [ -n "$DBPASS" ] && break
+            echo "attempt $attempt/3: login not fetched from cinderhaven-db; retry in 10s" >&2
             sleep 10
           done
-          if [ -z "$DBURL" ]; then
-            echo "PROBE INFRASTRUCTURE FAILURE: could not fetch DATABASE_URL from Fly (app may be stopped) — this is NOT a data verdict." >&2
+          if [ -z "$DBPASS" ]; then
+            echo "PROBE INFRASTRUCTURE FAILURE: could not fetch the login from cinderhaven-db; this is NOT a data verdict." >&2
             exit 2
           fi
-          echo "::add-mask::$DBURL"
-          REST=${DBURL#postgres://}; REST=${REST#postgresql://}
-          CREDS=${REST%%@*}
-          DBUSER=${CREDS%%:*}
-          DBPASS=${CREDS#*:}
           echo "::add-mask::$DBPASS"
-          HOSTPART=${REST#*@}
-          DBNAME=${HOSTPART#*/}; DBNAME=${DBNAME%%\?*}
-          echo "db user: $DBUSER  db name: $DBNAME  pass length: ${#DBPASS}"
+          echo "login fetched for $DBUSER on $DBNAME; dry run: $DRY_RUN"
 
           flyctl proxy 15432:5432 -a cinderhaven-db &
           PROXY_PID=$!
