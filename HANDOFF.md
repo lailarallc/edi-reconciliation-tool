@@ -739,3 +739,15 @@ work.
 **Next:** 1. Date bar overflow at 375 px on / and /catalog. 2. Limit dbt-refresh's `push` trigger to main.
 
 ---
+
+## 2026-12-17 19:11
+
+**What changed:** `corpus/` and the Makefile now load secrets from this repo's gitignored `.env` (PR #18).
+
+**Why:** Secrets come from the repo's own `.env`, never from Windows variables (global CLAUDE.md, 2026-12-17). CI and live apps keep their own secrets.
+
+**State:** The cinderhaven-db superuser password was rotated today and this repo's `.env` holds the new one; the live app's Fly `DATABASE_URL` was updated too and it reads the database; one script was proven to connect from `.env` alone.
+
+**Next:** Nothing open from this change.
+
+---
