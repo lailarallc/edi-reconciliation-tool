@@ -69,6 +69,16 @@ def row_class_label(exception_class: str, dollar_impact) -> str:
 
 _NO_DISPUTE_CLOCK = frozenset({"852_discrepancy", "missing_997_ack"})
 
+# A dispute is urgent when its window closes today or within the next 7 days,
+# judged on the day the page is read. An expired window is not urgent.
+# fct_exceptions.dispute_urgent is fixed when the mart is built and has no
+# lower bound, so it marks every expired window urgent; the dashboard does
+# not read it.
+DISPUTE_URGENT_SQL = (
+    "coalesce(dispute_window_expires_at between current_date"
+    " and current_date + 7, false)"
+)
+
 
 def _fmt_dollar(amount: float | None) -> str:
     if amount is None:
@@ -89,9 +99,6 @@ def get_date_range_bounds() -> dict[str, Any] | None:
     if not db.is_configured():
         return None
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select min(dispute_date_anchor) as min_date,
                    max(dispute_date_anchor) as max_date
@@ -172,7 +179,7 @@ def get_exception_summary(
                 exception_class,
                 count(*)                as exception_count,
                 coalesce(sum(abs(dollar_impact)), 0) as total_dollar_impact,
-                bool_or(dispute_urgent) as any_urgent
+                bool_or({DISPUTE_URGENT_SQL}) as any_urgent
             from {_SCHEMA}.fct_exceptions
             {where}
             group by exception_class
@@ -333,11 +340,11 @@ def get_exceptions(
                 dollar_impact,
                 dispute_window_days,
                 dispute_window_expires_at,
-                dispute_urgent,
+                {DISPUTE_URGENT_SQL} as dispute_urgent,
                 match_status
             from {_SCHEMA}.fct_exceptions
             where {where}
-            order by dollar_impact desc nulls last
+            order by abs(dollar_impact) desc nulls last
             limit %s
         """, tuple(params))
         for row in rows:
@@ -354,9 +361,6 @@ def get_corpus_date_range() -> str | None:
     if not db.is_configured():
         return None
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select min(dispute_date_anchor) as min_date,
                    max(dispute_date_anchor) as max_date
@@ -391,9 +395,6 @@ def get_997_status() -> list[dict[str, Any]]:
     if not db.is_configured():
         return []
     try:
-        # dollar_impact is signed for shipped_not_invoiced (positive =
-        # under-billed, negative = over-invoiced credit risk). Exposure sums
-        # magnitudes so the two directions cannot net against each other.
         rows = db.query(f"""
             select
                 partner_id,

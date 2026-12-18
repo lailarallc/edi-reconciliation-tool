@@ -286,6 +286,9 @@
     if (!summary || summary.total === 0) return "";
     var html = '<div style="display:flex;gap:16px;align-items:center;padding:8px 0 12px;font-family:var(--sans);font-size:13px;color:#595959;">';
     html += '<span><strong>' + summary.total + '</strong> orders &middot; <strong>' + esc(summary.total_dollars_fmt) + '</strong> total</span>';
+    if (summary.shown < summary.total) {
+      html += '<span>top ' + summary.shown + ' shown by dollar impact</span>';
+    }
     if (summary.still_open > 0) {
       html += '<span style="color:#0e6e5a;font-weight:600;">' + summary.still_open + ' still disputable</span>';
     }
