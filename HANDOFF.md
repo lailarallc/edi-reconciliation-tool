@@ -790,3 +790,15 @@ work.
 **Next:** Add httpx to requirements-dev.txt, then gate the deploy on tests.
 
 ---
+
+## 2026-12-18 16:15
+
+**What changed:** The refresh job has its own login source and a dry run (PR #22); the dashboard now connects as `edi_reconciliation_reader`, read-only on `edi_marts`.
+
+**Why:** The dashboard held the database superuser login and only reads. The job borrowed that login and failed whenever the app was asleep. Owner approved 2026-12-18.
+
+**State:** Live. The job rebuilt the table before and after the switch: 36,006 rows, $4,877,038 each time. Pages match under both logins; 8 writes refused from the app's machine. `edi_marts` backed up first (`backups/edi-reconciliation-tool/edi_marts_20261218.dump`).
+
+**Next:** `/ack-status` sorts tied rows in either order from load to load; add `isa_control_number` to its ORDER BY.
+
+---
