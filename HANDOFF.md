@@ -802,3 +802,15 @@ work.
 **Next:** `/ack-status` sorts tied rows in either order from load to load; add `isa_control_number` to its ORDER BY.
 
 ---
+
+## 2026-12-18 18:21
+
+**What changed:** Tests no longer read the local .env (shared fixture in tests/conftest.py), PR #24.
+
+**Why:** Since 2026-12-17 the scripts load .env for unset variables; in a folder that has one, one test failed and one other no longer reached the default address.
+
+**State:** Same test result with and without a .env; CI on main is green. CI does not run these tests. No script or CI file changed.
+
+**Next:** Nothing open from this change.
+
+---
