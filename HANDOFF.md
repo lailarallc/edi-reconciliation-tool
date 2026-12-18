@@ -751,3 +751,15 @@ work.
 **Next:** Nothing open from this change.
 
 ---
+
+## 2026-12-17 23:03
+
+**What changed:** prod_guard re-vendored to the current fleet-ops master (sha256 d0e34af6431a), PR #20.
+
+**Why:** The old copy misread some connection forms, so a target pointing at a production tunnel could pass.
+
+**State:** The copy matches the master byte for byte; CI on main is green. No other file changed.
+
+**Next:** Nothing open from this change.
+
+---
