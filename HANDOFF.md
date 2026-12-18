@@ -778,3 +778,15 @@ work.
 **Next:** Nothing open from this change.
 
 ---
+
+## 2026-12-18 12:14
+
+**What changed:** Catalog drill-down totals cover every row, not the top 100; expired disputes no longer read as urgent.
+
+**Why:** Totals summed only the rows shown. Checked first: canon sets no EDI totals, no post quotes the old ones. Owner approved 2026-12-18 (NEEDS-YOU #142).
+
+**State:** 311 unit tests pass locally, 49 database tests skipped; no tests run in CI. New totals match the dashboard cards (36,006 exceptions).
+
+**Next:** Add httpx to requirements-dev.txt, then gate the deploy on tests.
+
+---
