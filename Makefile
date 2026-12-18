@@ -17,6 +17,11 @@ DBT        := dbt
 DBT_DIR    := transforms
 CORPUS_OUT := corpus/output
 
+# The DB login comes from this repo's gitignored .env (see .env.example), so
+# dbt's env_var('POSTGRES_PASSWORD') and the Python steps need nothing typed.
+-include .env
+export DATABASE_URL POSTGRES_HOST POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB
+
 # ---------------------------------------------------------------------------
 # Full pipeline
 # ---------------------------------------------------------------------------

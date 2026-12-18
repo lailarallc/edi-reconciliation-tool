@@ -286,6 +286,8 @@ _EXPANDERS = {
 def _connect():
     """Connect to Postgres using DATABASE_URL or POSTGRES_* env vars."""
     import psycopg2
+    from corpus import load_dotenv
+    load_dotenv()
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
         prod_guard.check(database_url)  # refuses a fly tunnel to production
