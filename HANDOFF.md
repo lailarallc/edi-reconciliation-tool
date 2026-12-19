@@ -814,3 +814,15 @@ work.
 **Next:** Nothing open from this change.
 
 ---
+
+## 2026-12-18 21:39
+
+**Started from:** The dashboard held the database superuser login, and the refresh job had failed since 2026-08-10.
+
+**Did:** Separate logins for the job and the dashboard (PRs 22 and 23). Recorded the first switch's false alarm in FAILURES.md.
+
+**State:** Live, read-only, job rebuilding. Nothing changed since the 16:15 entry.
+
+**Next:** Add `isa_control_number` to the `/ack-status` ORDER BY so tied rows keep one order. Other pages' sorts were not checked for the same tie problem.
+
+---

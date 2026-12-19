@@ -239,3 +239,14 @@ quarto" or "scope, scrollytelling, decoration"]
 
 **Tags:** ci, fly-deploy, pytest, httpx, requirements
 
+### 2026-12-18 — The first login switch was undone by a check that was too strict
+
+**Attempted:** Moving the dashboard to its read-only login, with a check that every page came back byte for byte the same.
+
+**Why it didn't work:** `/ack-status` sorts tied rows in either order from load to load, on any login. The check read that as a difference and put the old login back.
+
+**What we tried instead:** Loaded the page 30 times on the old login: both orders appeared, with the same 100 rows. The check now compares rows regardless of order, and the second switch passed.
+
+**Status:** Resolved. The page's sort is still open: add `isa_control_number` to its ORDER BY.
+
+**Tags:** login, verification, ordering, ack-status
