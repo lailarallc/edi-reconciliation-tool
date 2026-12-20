@@ -1,0 +1,33 @@
+name: tests
+
+# The full suite. Credential-free: tests that need a database skip themselves.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call: # fly-deploy.yml runs this before it ships
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      # A developer's folder has a .env and CI does not, so a test that reads it
+      # would fail only on a laptop. This decoy makes that failure show up here.
+      - name: Decoy .env
+        run: printf 'DATABASE_URL=postgresql://decoy@decoy.invalid:5432/decoy\nPOSTGRES_PASSWORD=decoy\n' > .env
+      - name: Full test suite
+        run: python -m pytest -q
