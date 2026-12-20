@@ -24,8 +24,8 @@ Argument: $ARGUMENTS
    - `%USERPROFILE%\projects\reference\claude-solo-dev-workflow\workflow-package\` (Windows)
    - `~/claude-solo-dev-workflow/workflow-package/` (Mac/Linux) or `%USERPROFILE%\claude-solo-dev-workflow\workflow-package\` (Windows)
    If not found, clone it to a temporary location:
-   - Mac/Linux: `git clone https://github.com/MsShawnP/claude-solo-dev-workflow.git /tmp/claude-solo-dev-workflow`
-   - Windows: `git clone https://github.com/MsShawnP/claude-solo-dev-workflow.git "$env:TEMP\claude-solo-dev-workflow"`
+   - Mac/Linux: `git clone https://github.com/lailarallc/claude-solo-dev-workflow.git /tmp/claude-solo-dev-workflow`
+   - Windows: `git clone https://github.com/lailarallc/claude-solo-dev-workflow.git "$env:TEMP\claude-solo-dev-workflow"`
    and use the `workflow-package/` directory within as the source.
 3. Check if any workflow files already exist (CLAUDE.md, PLAN.md,
    HANDOFF.md, DECISIONS.md, FAILURES.md, .claude/commands/). If
@@ -69,19 +69,22 @@ Copy from the workflow-package `slash-commands/` directory:
 - `improve.md` → `.claude/commands/improve.md`
 - `commands.md` → `.claude/commands/commands.md`
 - `pre-ship.md` → `.claude/commands/pre-ship.md`
+- `clarify.md` → `.claude/commands/clarify.md`
+- `decompose.md` → `.claude/commands/decompose.md`
 
 Also copy this file (`init.md`) into `.claude/commands/init.md` so
 future projects can be initialized the same way.
 
-## Step 5: Create .gitignore (if one doesn't exist)
+## Step 5: Create or check .gitignore
 
 If no .gitignore exists, create one with sensible defaults:
 
 ```
-# Rendered output
-*.html
+# Rendered output (Quarto / R Markdown)
 _freeze/
 _site/
+# Uncomment only if your .html files are build output, not source:
+# *.html
 
 # R
 .Rproj.user/
@@ -98,7 +101,19 @@ venv/
 
 # Environment and secrets
 .env
+.env.*
+!.env.example
 *.env
+*.pem
+*.key
+credentials.json
+credentials.yml
+credentials.yaml
+credentials.toml
+secrets.json
+secrets.yml
+secrets.yaml
+secrets.toml
 
 # Data files (uncomment if needed)
 # *.db
@@ -110,13 +125,30 @@ venv/
 Thumbs.db
 ```
 
-If a .gitignore already exists, skip this step — do not modify it.
+If a .gitignore already exists, do not replace it or change its
+existing lines. Check whether it ignores the secrets files above:
+run `git check-ignore -q --no-index` on `.env`, `.env.local`,
+`prod.env`, `x.pem`, `x.key`, `credentials.json` and `secrets.yml`.
+List any that are not ignored and ask the user whether to append the
+matching patterns. Append only on yes. If you append `.env.*`, put
+`!.env.example` on the line after it so the example file stays
+committed.
 
 ## Step 6: Initial commit
 
-1. `git add -A`
-2. `git commit -m "chore: initialize project with solo dev workflow"`
-3. Report the commit hash and file list.
+1. **Secret check before staging.** Run `git status --porcelain
+   --untracked-files=all`. Look at new files (`??`, `A`) and changed
+   tracked files (`M`, and the new name in `R`); skip deletions (`D`).
+   If any file name, in any folder, matches `.env`, `.env.*` (except
+   `.env.example`), `*.env`, `*.pem`, `*.key`, or `credentials` or
+   `secrets` with a `.json`, `.yml`, `.yaml` or `.toml` extension (a
+   source file such as `secrets.py` is not a match), stop: name the file and do not stage anything. For a
+   new file, ask the user to add it to .gitignore. For a file git
+   already tracks, .gitignore does not help: tell the user to run
+   `git rm --cached <file>` and then add it to .gitignore.
+2. `git add -A`
+3. `git commit -m "chore: initialize project with solo dev workflow"`
+4. Report the commit hash and file list.
 
 Do not push. Do not create tags — the user decides when to tag.
 
@@ -138,6 +170,9 @@ Files created:
     wrap.md          — /wrap: end-of-session protocol
     improve.md       — /improve: review and improve the project
     commands.md      — /commands: show all available commands
+    pre-ship.md      — /pre-ship: shipping checklist
+    clarify.md       — /clarify: interview until the idea is clear
+    decompose.md     — /decompose: break a task into testable steps
     init.md          — /init: this command
 ```
 
@@ -225,18 +260,18 @@ OPTIONAL: More skills you can use anytime
                 what you actually want. Great when you have
                 a fuzzy idea but aren't sure how to scope it.
 
-  /ce:brainstorm — Explore what to build through back-and-
+  /ce-brainstorm — Explore what to build through back-and-
                 forth conversation. Good before you commit
                 to an approach.
 
-  /ce:plan    — Creates a detailed implementation plan with
+  /ce-plan    — Creates a detailed implementation plan with
                 research. Use after you know WHAT to build
                 but want help figuring out HOW.
 
-  /ce:work    — Executes a plan efficiently. Use when you
+  /ce-work    — Executes a plan efficiently. Use when you
                 have a plan and want to get it done.
 
-  /ce:review  — Multi-reviewer code review. Run before you
+  /ce-code-review — Multi-reviewer code review. Run before you
                 consider something done.
 
   /commands   — Quick reference card with all commands.
