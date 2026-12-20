@@ -838,3 +838,15 @@ work.
 **Next:** Pin setup-flyctl in dbt-refresh.yml at the next rebuild, together with dropping dispute_urgent.
 
 ---
+
+## 2026-12-20 15:34
+
+**What changed:** Small phones fix live (PR #28, 3bd8a68): the nav, date bar and catalog chips stay on screen at 360px.
+
+**Why:** At 360px the nav ran 9px past the screen, the date bar spilled past its border on / and /catalog, and a long chip widened /catalog (OPEN-ITEMS #30).
+
+**State:** Checked live at 360, 375 and 1440 on /, /catalog and /lifecycle: no sideways scroll, desktop unchanged. The stylesheet link now carries ?v=2026-12-20; bump it with the next CSS change.
+
+**Next:** Nothing open from this change.
+
+---
