@@ -1,9 +1,13 @@
 # Development and pipeline dependencies not needed in the Docker image.
 # Install with: pip install -r requirements-dev.txt
 #
-# Includes all production requirements plus dbt for `make transform`.
+# Includes all production requirements plus httpx for the tests and dbt for
+# `make transform`.
 
 -r requirements.txt
+
+# FastAPI TestClient, used by the dashboard tests
+httpx==0.29.0
 
 # dbt pipeline — required by `make transform` (dbt seed + dbt run)
 # Verify the pin matches your installed version: dbt --version

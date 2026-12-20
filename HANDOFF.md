@@ -826,3 +826,15 @@ work.
 **Next:** Add `isa_control_number` to the `/ack-status` ORDER BY so tied rows keep one order. Other pages' sorts were not checked for the same tie problem.
 
 ---
+
+## 2026-12-20 10:45
+
+**What changed:** CI runs the full suite with a decoy .env, Fly deploys wait for it, httpx is in requirements-dev, and setup-flyctl is pinned in fly-deploy.yml
+
+**Why:** The dashboard tests need httpx, so no workflow could run them, and a failing test could still reach the live app (NEEDS-YOU #142, #144).
+
+**State:** No app code or figure changed. dbt-refresh.yml still uses setup-flyctl@master on purpose: any change to that file rebuilds the live edi_marts.fct_exceptions table on merge.
+
+**Next:** Pin setup-flyctl in dbt-refresh.yml at the next rebuild, together with dropping dispute_urgent.
+
+---
