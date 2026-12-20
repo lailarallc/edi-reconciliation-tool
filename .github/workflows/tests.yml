@@ -18,6 +18,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # parser/x12_parser.py imports the tokenizer from this sibling public repo.
+      - uses: actions/checkout@v4
+        with:
+          repository: lailarallc/edi-preflight
+          ref: 18a031025a973390f16a025225fccad7b486c77b
+          path: .edi-preflight
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -30,4 +37,6 @@ jobs:
       - name: Decoy .env
         run: printf 'DATABASE_URL=postgresql://decoy@decoy.invalid:5432/decoy\nPOSTGRES_PASSWORD=decoy\n' > .env
       - name: Full test suite
-        run: python -m pytest -q
+        env:
+          EDI_PREFLIGHT_ROOT: ${{ github.workspace }}/.edi-preflight
+        run: python -m pytest tests -q
