@@ -850,3 +850,15 @@ work.
 **Next:** Nothing open from this change.
 
 ---
+
+## 2026-12-21 12:24
+
+**What changed:** python-multipart 0.0.29 to 0.0.31, pytest 8.4.2 to 9.0.3; `permissions: contents: read` in the workflows that lacked it, except dbt-refresh.yml.
+
+**Why:** OPEN-ITEMS #74 and #75. Dependabot alerts; the workflows now say how little access their token needs.
+
+**State:** dbt-refresh.yml is left out on purpose: a change to that file on main rebuilds a table in the live database.
+
+**Next:** Add the line to dbt-refresh.yml the next time that rebuild is wanted.
+
+---
