@@ -37,7 +37,7 @@ make serve   # dashboard at http://localhost:8000
 make test    # pytest suite
 ```
 
-Individual pipeline stages: `make corpus`, `make parse`, `make transform` (dbt deps/seed/run), `make validate`, `make clean`. Requires a running Postgres with the Cinderhaven canonical schema — see the cinderhaven-data-platform Docker setup.
+Individual pipeline stages: `make corpus`, `make parse`, `make transform` (dbt deps/seed/run), `make validate`, `make clean`. Requires a running Postgres with the Cinderhaven canonical schema — see the cinderhaven-data-platform README, Quick start (native PostgreSQL 17).
 
 ## Tech stack
 
