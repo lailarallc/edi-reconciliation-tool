@@ -46,6 +46,7 @@ jobs:
       - name: Compile fct_exceptions (throwaway local pg for introspection)
         working-directory: transforms
         env:
+          POSTGRES_USER: postgres # the throwaway container above, never cinderhaven-db
           POSTGRES_PASSWORD: postgres
         run: dbt compile --select fct_exceptions --profiles-dir .
 
@@ -64,6 +65,8 @@ jobs:
             echo 'create table edi_marts.fct_exceptions__fresh as ('
             cat "$COMPILED"
             echo ');'
+            # Default privileges only cover tables postgres creates; this table is the writer's.
+            echo 'grant select on edi_marts.fct_exceptions__fresh to edi_reconciliation_reader;'
             echo 'drop table edi_marts.fct_exceptions;'
             echo 'alter table edi_marts.fct_exceptions__fresh rename to fct_exceptions;'
             echo "select 'after' as state, count(*), sum(dollar_impact) from edi_marts.fct_exceptions;"
@@ -74,23 +77,34 @@ jobs:
             if [ "$DRY_RUN" = "true" ]; then echo 'rollback;'; else echo 'commit;'; fi
           } > /tmp/refresh.sql
 
-          # This job's own login source: the password cinderhaven-db itself runs with
-          # (DECISIONS 2026-12-18). Never the dashboard's DATABASE_URL, which is read-only.
+          # This job's own login: EDI_WRITER_DATABASE_URL on the dashboard's app, a writer that owns
+          # the edi_ schemas and is not a superuser (DECISIONS 2026-12-24). Never the dashboard's
+          # DATABASE_URL, which is read-only. Only the user, password and database are taken from it.
           # The value is masked before anything else can print it.
-          DBUSER=postgres
-          DBNAME=cinderhaven
-          DBPASS=""
+          DBURL=""
           for attempt in 1 2 3; do
-            DBPASS=$(flyctl ssh console -a cinderhaven-db -C "printenv OPERATOR_PASSWORD" | tr -d '\r' | grep -E '^[^[:space:]]{16,}$' | tail -1) || true
-            [ -n "$DBPASS" ] && break
-            echo "attempt $attempt/3: login not fetched from cinderhaven-db; retry in 10s" >&2
+            # The app sleeps when idle; a request wakes the machine that ssh needs.
+            curl -s -o /dev/null --max-time 30 https://edi-reconciliation-tool.fly.dev/ || true
+            DBURL=$(flyctl ssh console -a edi-reconciliation-tool -C "printenv EDI_WRITER_DATABASE_URL" | tr -d '\r' | grep -E '^postgres(ql)?://[^[:space:]]+$' | tail -1) || true
+            [ -n "$DBURL" ] && break
+            echo "attempt $attempt/3: login not fetched from edi-reconciliation-tool; retry in 10s" >&2
             sleep 10
           done
-          if [ -z "$DBPASS" ]; then
-            echo "PROBE INFRASTRUCTURE FAILURE: could not fetch the login from cinderhaven-db; this is NOT a data verdict." >&2
+          if [ -z "$DBURL" ]; then
+            echo "PROBE INFRASTRUCTURE FAILURE: could not fetch the login from edi-reconciliation-tool; this is NOT a data verdict." >&2
             exit 2
           fi
+          echo "::add-mask::$DBURL"
+          url_part() { DBURL="$DBURL" python3 -c "import os; from urllib.parse import unquote, urlsplit; u = urlsplit(os.environ['DBURL']); print($1)"; }
+          DBPASS=$(url_part "unquote(u.password or '')")
+          if [ -z "$DBPASS" ]; then echo "The writer login has no password in it. Nothing was written." >&2; exit 2; fi
           echo "::add-mask::$DBPASS"
+          DBUSER=$(url_part "unquote(u.username or '')")
+          DBNAME=$(url_part "u.path.lstrip('/')")
+          if [ "$DBUSER" != "edi_reconciliation_tool" ]; then
+            echo "Refusing: EDI_WRITER_DATABASE_URL does not name edi_reconciliation_tool. Nothing was written." >&2
+            exit 2
+          fi
           echo "login fetched for $DBUSER on $DBNAME; dry run: $DRY_RUN"
 
           flyctl proxy 15432:5432 -a cinderhaven-db &
