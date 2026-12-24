@@ -874,3 +874,15 @@ work.
 **Next:** Nothing open from this change.
 
 ---
+
+## 2026-12-24 10:42
+
+**What changed:** Voice v3 bullet moved out of the comment block.
+
+**Why:** Shawn approved voice v3 on 2026-12-23; it replaces the Economist voice.
+
+**State:** `CLAUDE.md` only; no code or figure changed. The bullet was inside a commented-out block, so sessions never loaded it. It is live now.
+
+**Next:** Nothing open from this change.
+
+---
