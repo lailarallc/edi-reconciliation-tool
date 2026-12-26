@@ -164,12 +164,15 @@ jobs:
             if to_regclass('edi_marts.fct_exceptions__fresh') is not null then raise exception '__fresh was left behind'; end if;
             if (select pg_get_userbyid(relowner) from pg_class where oid = 'edi_marts.fct_exceptions'::regclass) <> 'edi_reconciliation_tool'
               then raise exception 'wrong owner'; end if;
-            select count(*) into n from ((table rehearsal.before except all table edi_marts.fct_exceptions)
-                             union all (table edi_marts.fct_exceptions except all table rehearsal.before)) d;
+            -- every column but mart_updated_at, which is the time of the build
+            select count(*) into n from (
+              (select to_jsonb(b) - 'mart_updated_at' from rehearsal.before b except all select to_jsonb(f) - 'mart_updated_at' from edi_marts.fct_exceptions f)
+              union all
+              (select to_jsonb(f) - 'mart_updated_at' from edi_marts.fct_exceptions f except all select to_jsonb(b) - 'mart_updated_at' from rehearsal.before b)) d;
             if n <> 0 then raise exception '% rows differ from before', n; end if;
           end $$;
           SQL
-          echo "Replaced, owned by edi_reconciliation_tool, every row equal to before."
+          echo "Replaced, owned by edi_reconciliation_tool, every row equal to before (build time aside)."
           echo "Rows the dashboard's read-only login sees: $(psql "$READER" -v ON_ERROR_STOP=1 -tAc 'select count(*) from edi_marts.fct_exceptions')"
           if psql "$READER" -c 'delete from edi_marts.fct_exceptions' 2>/dev/null; then echo "the reader can write"; exit 1; fi
           echo "The read-only login cannot write."
