@@ -115,7 +115,7 @@ jobs:
           import yaml
           steps = yaml.safe_load(open(".github/workflows/dbt-refresh.yml"))["jobs"]["refresh"]["steps"]
           run = next(s["run"] for s in steps if s.get("name") == "Rebuild mart on live db and verify")
-          assert "${{" not in run
+          assert "$" + "{{" not in run
           open("/tmp/rebuild.sh", "w").write(run)
           PY
           mkdir -p /tmp/stand-ins
