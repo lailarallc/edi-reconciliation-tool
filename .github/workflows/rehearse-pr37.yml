@@ -1,0 +1,175 @@
+name: Rehearse PR 37's table rebuild (throwaway database)
+
+# REHEARSAL ONLY, never merged. Runs dbt-refresh.yml's own rebuild script, unmodified, against a PostgreSQL 17 on this
+# runner. No step is given a secret. `flyctl` and `curl` are stand-ins, so nothing reaches Fly, production or the live app.
+on:
+  push:
+    branches: [rehearse-pr37]
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway, reachable from this runner only
+          POSTGRES_DB: cinderhaven
+        ports: ['15432:5432'] # the port the script's tunnel would open
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      ADMIN: postgresql://postgres@127.0.0.1:15432/cinderhaven
+      READER: postgresql://edi_reconciliation_reader@127.0.0.1:15432/cinderhaven
+      EDI_PREFLIGHT_ROOT: ${{ github.workspace }}/.edi-preflight
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '15432'
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: unused
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: lailarallc/edi-preflight, ref: 18a031025a973390f16a025225fccad7b486c77b, path: .edi-preflight, persist-credentials: false}
+      # The world production holds today: the platform at the commit its rebuild guard names.
+      - uses: actions/checkout@v4
+        with: {repository: lailarallc/cinderhaven-data-platform, path: .platform, fetch-depth: 0, persist-credentials: false}
+      - run: git -C .platform checkout -q 934785e
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q dbt-postgres psycopg2-binary python-dotenv PyYAML
+
+      - name: Seed the orders and shipments the EDI documents are made from
+        working-directory: .platform
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:15432/cinderhaven
+        run: |
+          set -euo pipefail
+          psql "$ADMIN" -q -v ON_ERROR_STOP=1 -f sql/truth_roles.sql
+          cd generation
+          python - <<'PY'
+          import psycopg2, seed_all
+          c = psycopg2.connect(seed_all.DATABASE_URL); c.autocommit = True
+          seed_all.execute_ddl(c); c.close()
+          for m in ("seed_shared", "seed_retailer", "seed_distributor"):
+              seed_all.run_generator(m)
+          PY
+
+      - name: Make and load the EDI documents, then build the staging views and marts
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:15432/cinderhaven
+        run: |
+          set -euo pipefail
+          python -c "
+          from corpus.loader import _connect, _ensure_schema, _ensure_tables
+          with _connect() as c, c.cursor() as cur: _ensure_schema(cur); _ensure_tables(cur)"
+          pids=()
+          for p in walmart unfi kehe; do
+            python -m corpus.generator --seed 42 --no-truncate --partners $p --output /tmp/corpus/$p > /tmp/$p.log 2>&1 & pids+=($!)
+          done
+          bad=0; for x in "${pids[@]}"; do wait "$x" || bad=1; done
+          tail -n 4 /tmp/walmart.log /tmp/unfi.log /tmp/kehe.log
+          if grep -E "retry|FAILED" /tmp/walmart.log /tmp/unfi.log /tmp/kehe.log; then bad=1; fi
+          [ $bad = 0 ]
+          cd transforms && dbt build --profiles-dir . --quiet
+
+      - name: Give the tables to the tool's own login, as go-live step 2 did
+        run: |
+          psql "$ADMIN" -v ON_ERROR_STOP=1 <<'SQL'
+          create role edi_reconciliation_tool login nosuperuser nocreatedb nocreaterole;
+          create role edi_reconciliation_reader login nosuperuser;
+          grant connect on database cinderhaven to edi_reconciliation_tool, edi_reconciliation_reader;
+          grant cinderhaven_reader to edi_reconciliation_tool;
+          create table edi_marts.sku_case_packs as table edi_staging.sku_case_packs;
+          grant usage on schema edi_marts to edi_reconciliation_reader;
+          grant select on all tables in schema edi_marts to edi_reconciliation_reader;
+          alter default privileges for role postgres in schema edi_marts grant select on tables to edi_reconciliation_reader;
+          do $$ declare r record; begin
+            for r in select nspname from pg_namespace where nspname in ('edi_raw','edi_staging','edi_marts') loop
+              execute format('alter schema %I owner to edi_reconciliation_tool', r.nspname);
+            end loop;
+            for r in select c.oid::regclass as rel, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                     where n.nspname in ('edi_raw','edi_staging','edi_marts') and c.relkind in ('r','v') loop
+              execute format('alter %s %s owner to edi_reconciliation_tool', case r.relkind when 'v' then 'view' else 'table' end, r.rel);
+            end loop;
+          end $$;
+          create schema rehearsal;
+          create table rehearsal.before as table edi_marts.fct_exceptions;
+          create table rehearsal.oid as select 'edi_marts.fct_exceptions'::regclass::oid as was;
+          select c.relname, c.reltuples::bigint as about_rows, pg_get_userbyid(c.relowner) as owner from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('edi_raw','edi_marts') and relkind = 'r' order by 1;
+          SQL
+
+      - name: Compile fct_exceptions, as the workflow does
+        working-directory: transforms
+        run: dbt compile --select fct_exceptions --profiles-dir .
+
+      - name: Take the rebuild script out of dbt-refresh.yml, and put the stand-ins on the path
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import yaml
+          steps = yaml.safe_load(open(".github/workflows/dbt-refresh.yml"))["jobs"]["refresh"]["steps"]
+          run = next(s["run"] for s in steps if s.get("name") == "Rebuild mart on live db and verify")
+          assert "${{" not in run
+          open("/tmp/rebuild.sh", "w").write(run)
+          PY
+          mkdir -p /tmp/stand-ins
+          cat > /tmp/stand-ins/flyctl <<'SH'
+          #!/bin/bash
+          case "$1 $2" in
+            "ssh console") echo "postgresql://edi_reconciliation_tool:$(openssl rand -hex 8)@127.0.0.1:15432/cinderhaven" ;;
+            "proxy 15432:5432") exec sleep 600 ;;  # the throwaway server already listens on 15432
+            *) echo "stand-in flyctl: unexpected $*" >&2; exit 1 ;;
+          esac
+          SH
+          printf '#!/bin/bash\nexit 0\n' > /tmp/stand-ins/curl
+          chmod +x /tmp/stand-ins/*
+
+      - name: "Rehearsal 1: dry run. It must change nothing"
+        run: |
+          set -euo pipefail
+          export PATH=/tmp/stand-ins:$PATH
+          [ "$(command -v flyctl)" = /tmp/stand-ins/flyctl ] && [ "$(command -v curl)" = /tmp/stand-ins/curl ]
+          t0=$(date +%s.%N)
+          bash -e /tmp/rebuild.sh
+          t1=$(date +%s.%N)
+          echo "WHOLE SCRIPT, dry_run=$DRY_RUN: $(echo "$t1 - $t0" | bc) seconds"
+        env: {DRY_RUN: 'true'}
+      - name: The dry run left the table alone
+        run: |
+          [ "$(psql "$ADMIN" -tAc "select 'edi_marts.fct_exceptions'::regclass::oid = was from rehearsal.oid")" = t ]
+          echo "Same table as before."
+
+      - name: "Rehearsal 2: the real rebuild, committed"
+        run: |
+          set -euo pipefail
+          export PATH=/tmp/stand-ins:$PATH
+          [ "$(command -v flyctl)" = /tmp/stand-ins/flyctl ] && [ "$(command -v curl)" = /tmp/stand-ins/curl ]
+          t0=$(date +%s.%N)
+          bash -e /tmp/rebuild.sh
+          t1=$(date +%s.%N)
+          echo "WHOLE SCRIPT, dry_run=$DRY_RUN: $(echo "$t1 - $t0" | bc) seconds"
+        env: {DRY_RUN: 'false'}
+
+      - name: Check what the rebuild left
+        run: |
+          psql "$ADMIN" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$ declare n bigint; begin
+            if (select was from rehearsal.oid) = 'edi_marts.fct_exceptions'::regclass::oid then raise exception 'the table was not replaced'; end if;
+            if to_regclass('edi_marts.fct_exceptions__fresh') is not null then raise exception '__fresh was left behind'; end if;
+            if (select pg_get_userbyid(relowner) from pg_class where oid = 'edi_marts.fct_exceptions'::regclass) <> 'edi_reconciliation_tool'
+              then raise exception 'wrong owner'; end if;
+            select count(*) into n from ((table rehearsal.before except all table edi_marts.fct_exceptions)
+                             union all (table edi_marts.fct_exceptions except all table rehearsal.before)) d;
+            if n <> 0 then raise exception '% rows differ from before', n; end if;
+          end $$;
+          SQL
+          echo "Replaced, owned by edi_reconciliation_tool, every row equal to before."
+          echo "Rows the dashboard's read-only login sees: $(psql "$READER" -v ON_ERROR_STOP=1 -tAc 'select count(*) from edi_marts.fct_exceptions')"
+          if psql "$READER" -c 'delete from edi_marts.fct_exceptions' 2>/dev/null; then echo "the reader can write"; exit 1; fi
+          echo "The read-only login cannot write."
