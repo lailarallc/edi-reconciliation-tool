@@ -65,7 +65,7 @@
   --border:          #d9d9d9;   /* London-85 */
   --surface:         #f2f2f2;   /* London-95 */
   --disabled:        #b3b3b3;   /* London-70 */
-  --card-bg:         #1a1a1a;   /* London-10 */
+  --card-bg:         #12231d;   /* Hong Kong-5 */
 
   /* Chicago (accent blue) */
   --navy:            #1f2e7a;   /* Chicago-20 */
@@ -158,7 +158,7 @@ a:hover { color: var(--navy-hover); text-decoration: underline; }
 }
 
 .site-nav__brand span {
-  color: var(--red);
+  color: var(--navy);
 }
 
 .site-nav__links {
@@ -186,7 +186,7 @@ a:hover { color: var(--navy-hover); text-decoration: underline; }
  * -------------------------------------------------------------------------- */
 .page-header {
   margin-bottom: 40px;
-  border-left: 3px solid var(--red);
+  border-left: 3px solid var(--navy);
   padding-left: 16px;
 }
 
@@ -196,7 +196,7 @@ a:hover { color: var(--navy-hover); text-decoration: underline; }
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--red);
+  color: var(--navy);
   margin-bottom: 6px;
 }
 
