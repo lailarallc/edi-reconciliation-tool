@@ -290,7 +290,7 @@
       html += '<span>top ' + summary.shown + ' shown by dollar impact</span>';
     }
     if (summary.still_open > 0) {
-      html += '<span style="color:#0e6e5a;font-weight:600;">' + summary.still_open + ' still disputable</span>';
+      html += '<span style="color:#1f6b57;font-weight:600;">' + summary.still_open + ' still disputable</span>';
     }
     if (summary.expired > 0) {
       html += '<span style="color:#7a0906;">' + summary.expired + ' expired</span>';
@@ -360,7 +360,7 @@
           btn.textContent = "Hide matching orders";
         })
         .catch(function() {
-          body.innerHTML = '<p style="text-align:center;padding:16px;color:#b82d4a;">Failed to load data.</p>';
+          body.innerHTML = '<p style="text-align:center;padding:16px;color:#b04468;">Failed to load data.</p>';
           btn.textContent = "Show matching orders";
         });
     });

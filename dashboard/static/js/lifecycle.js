@@ -27,13 +27,13 @@
     sub:      "#595959",
     muted:    "#b3b3b3",
     navy:     "#1f2e7a",
-    rose:     "#b82d4a",
-    roseSurf: "#fbe9ed",
-    roseBrd:  "#e68a9a",
-    orange:   "#ee8a2a",
-    orSurf:   "#fdeee0",
-    orBrd:    "#f6b97c",
-    serif:    "'Playfair Display', Georgia, serif",
+    rose:     "#b04468",
+    roseSurf: "#fee8ed",
+    roseBrd:  "#ee91ab",
+    orange:   "#3a8fd0",
+    orSurf:   "#e4f2fe",
+    orBrd:    "#89c4f8",
+    serif:    "'Source Serif 4', Georgia, serif",
     sans:     "'Source Sans 3', 'Source Sans Pro', 'Helvetica Neue', Arial, sans-serif",
   };
 
@@ -360,7 +360,7 @@
       })
       .catch(function() {
         if (!append) {
-          tbody.innerHTML = '<tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:20px;color:#b82d4a;">Failed to load drill-down data.</td></tr>';
+          tbody.innerHTML = '<tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:20px;color:#b04468;">Failed to load drill-down data.</td></tr>';
         }
       });
   }
