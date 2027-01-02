@@ -292,6 +292,12 @@ This preserves the history of why something is the way it is.
 
 ---
 
+### 2026-12-24: The refresh job uses the tool's own writer login (replaces the login source of 2026-12-18)
+- **Decision:** `dbt-refresh.yml` takes its login from `EDI_WRITER_DATABASE_URL` on the dashboard's app and refuses any user but `edi_reconciliation_tool`. The loader, the dbt profile and the live tests have no default user.
+- **Why:** nothing may log in as `postgres` once its password is rotated at go-live. The platform's owner-run login script creates this login and sets the secret.
+- **Do not:** merge this before that login exists. The merge changes `dbt-refresh.yml`, which starts a real rebuild of `edi_marts.fct_exceptions`.
+- **Grant:** the job grants `edi_reconciliation_reader` select on the new table. The default privileges of 2026-12-18 cover only tables `postgres` creates.
+
 ### 2026-12-18: The refresh job has its own login source; the dashboard's login is read-only
 - **Decision:** `dbt-refresh.yml` takes its login from cinderhaven-db itself (`OPERATOR_PASSWORD`, the secret the fleet rotation sets), masked, and no longer from the dashboard's `DATABASE_URL`. The dashboard uses `edi_reconciliation_reader`: select on `edi_marts` only, default read-only, no superuser. Default privileges let it read tables that `postgres` creates in `edi_marts`, and the job rolls back if the login cannot read the rebuilt table.
 - **Why:** The dashboard held the database's superuser login and only ever reads. The job borrowed that login, and failed whenever the app's machine was asleep. Owner approved 2026-12-18 (OWNER-DECISIONS-2026-12-18 item 8).

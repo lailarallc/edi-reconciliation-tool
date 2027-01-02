@@ -27,3 +27,26 @@ def test_guard_requires_every_staging_relation_fct_exceptions_reads():
     for rel in ("stg_810_invoices", "stg_820_remittances", "sku_case_packs"):
         assert f"ref('{rel}')" in model
         assert f"'{rel}'" in _SQL
+
+
+def test_refresh_uses_the_tools_own_login_not_the_superuser():
+    live = _WF[_WF.index("Rebuild mart on live db"):]
+    assert "printenv EDI_WRITER_DATABASE_URL" in live
+    assert '"$DBUSER" != "edi_reconciliation_tool"' in live
+    for gone in ("OPERATOR_PASSWORD", "DBUSER=postgres", "printenv DATABASE_URL"):
+        assert gone not in _WF
+
+
+def test_login_is_masked_before_it_is_used():
+    assert _WF.index("::add-mask::$DBURL") < _WF.index("DBPASS=$(url_part") < _WF.index("::add-mask::$DBPASS")
+    assert _WF.index("::add-mask::$DBPASS") < _WF.index("DBUSER=$(url_part")
+
+
+def test_dashboard_login_is_granted_the_new_table_before_the_swap():
+    grant = _WF.index("grant select on edi_marts.fct_exceptions__fresh to edi_reconciliation_reader")
+    assert _WF.index("create table edi_marts.fct_exceptions__fresh") < grant < _WF.index("drop table edi_marts.fct_exceptions;")
+
+
+def test_nothing_defaults_to_the_superuser():
+    assert "env_var('POSTGRES_USER')" in (_ROOT / "transforms/profiles.yml").read_text(encoding="utf-8")
+    assert '"POSTGRES_USER", "postgres"' not in (_ROOT / "corpus/loader.py").read_text(encoding="utf-8")

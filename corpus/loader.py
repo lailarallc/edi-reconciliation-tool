@@ -295,10 +295,13 @@ def _connect():
     host = os.environ.get("POSTGRES_HOST", "localhost")
     port = int(os.environ.get("POSTGRES_PORT", "5432"))
     prod_guard.check(host=host, port=port)  # refuses a fly tunnel to production
+    user = os.environ.get("POSTGRES_USER")
+    if not user:
+        raise SystemExit("No database login: set DATABASE_URL, or POSTGRES_USER, in this repo's .env (see .env.example).")
     return psycopg2.connect(
         host=host,
         port=port,
-        user=os.environ.get("POSTGRES_USER", "postgres"),
+        user=user,
         password=os.environ.get("POSTGRES_PASSWORD", ""),
         dbname=os.environ.get("POSTGRES_DB", "cinderhaven"),
     )

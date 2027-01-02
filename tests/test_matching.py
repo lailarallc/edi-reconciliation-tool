@@ -24,7 +24,7 @@ import pytest
 def _has_db() -> bool:
     return bool(
         os.environ.get("DATABASE_URL")
-        or os.environ.get("POSTGRES_PASSWORD")
+        or (os.environ.get("POSTGRES_USER") and os.environ.get("POSTGRES_PASSWORD"))
     )
 
 
@@ -36,7 +36,7 @@ def _connect():
     return psycopg2.connect(
         host=os.environ.get("POSTGRES_HOST", "localhost"),
         port=int(os.environ.get("POSTGRES_PORT", "5432")),
-        user=os.environ.get("POSTGRES_USER", "postgres"),
+        user=os.environ["POSTGRES_USER"],
         password=os.environ.get("POSTGRES_PASSWORD", ""),
         dbname=os.environ.get("POSTGRES_DB", "cinderhaven"),
     )
